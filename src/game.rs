@@ -203,7 +203,7 @@ mod tests {
     fn projectile_damages_enemy_and_awards_score_on_defeat() {
         let mut game = Game::new(80, 24);
         let input = InputState::default();
-        let target = game.player + Vec2::X * 1.5;
+        let target = game.player + Vec2::X * 3.0;
         game.enemies.push(Enemy { position: target, health: 1 });
         game.projectiles.push(Projectile {
             position: target,
