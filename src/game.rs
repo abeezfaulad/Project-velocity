@@ -331,7 +331,7 @@ impl Game {
                 && !blocked(projectile.position, 0.35, obstacles)
         });
 
-        let boss_due = self.wave % 5 == 0 && self.boss_spawned_wave != self.wave;
+        let boss_due = self.wave.is_multiple_of(5) && self.boss_spawned_wave != self.wave;
         if self.spawn_timer <= 0.0
             && self.enemies.len() < MAX_ENEMIES
             && width > 8
