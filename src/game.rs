@@ -256,7 +256,7 @@ impl Game {
                 _ => Vec2::new(1.0 + (self.elapsed * 6.0).rem_euclid(w.max(1.0)), h),
             };
             let kind = match self.spawn_count % 7 {
-                0 | 1 | 2 | 3 => EnemyKind::Grunt,
+                0..=3 => EnemyKind::Grunt,
                 4 | 5 => EnemyKind::Runner,
                 _ => EnemyKind::Heavy,
             };
@@ -490,7 +490,7 @@ mod tests {
         assert_eq!(game.wave, 1);
         game.update(24.1, 80, 24, &InputState::default());
         assert_eq!(game.wave, 2);
-        assert!(game.enemies.len() >= 1);
+        assert!(!game.enemies.is_empty());
     }
 
     #[test]
