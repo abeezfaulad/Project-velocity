@@ -65,7 +65,7 @@ Project Velocity is a real-time terminal-native shooter. The target experience i
 
 - [x] Add arena obstacles with player, enemy and projectile collision response.
 - [x] Add health and ammunition pickups with bounded restoration and deterministic drop cadence.
-- [ ] Add upgrade choices.
+- [x] Add three permanent boss-reward upgrade choices: damage, fire rate and maximum health.
 - [x] Add deterministic seeded arena generation with reproducible layouts.
 - [ ] Expand the initial arena generator with more layouts and safe-spawn validation.
 - [x] Add a defeat summary with wave reached, score and elapsed survival time.

@@ -35,7 +35,7 @@ cargo clippy --all-targets --all-features -- -D warnings
 cargo run --release --bin velocity-bench
 ```
 
-Controls: WASD/arrows move; mouse aims; hold left mouse to fire; R reloads; Q/E or mouse wheel switches weapons; Space dashes; Escape quits. Press Enter after defeat to restart.
+Controls: WASD/arrows move; mouse aims; hold left mouse to fire; R reloads; Q/E or mouse wheel switches weapons; Space dashes; Escape quits. After defeating a boss, choose upgrade 1 (damage), 2 (fire rate) or 3 (vitality). Press Enter after defeat to restart.
 
 ## Engineering principles
 

@@ -159,6 +159,10 @@ pub struct Game {
     pub arena_seed: u64,
     pub pickups: Vec<Pickup>,
     pub health: u8,
+    pub max_health: u8,
+    pub damage_bonus: u8,
+    pub fire_rate_scale: f32,
+    pub upgrade_pending: bool,
     pub damage_flash: f32,
     pub alive: bool,
     pub current_weapon: usize,
@@ -203,6 +207,10 @@ impl Game {
             arena_seed: seed,
             pickups: Vec::new(),
             health: PLAYER_MAX_HEALTH,
+            max_health: PLAYER_MAX_HEALTH,
+            damage_bonus: 0,
+            fire_rate_scale: 1.0,
+            upgrade_pending: false,
             damage_flash: 0.0,
             alive: true,
             current_weapon: 0,
@@ -237,6 +245,12 @@ impl Game {
     }
 
     pub fn update(&mut self, dt: f32, width: u16, height: u16, input: &InputState) {
+        if self.upgrade_pending {
+            if let Some(choice) = input.upgrade_choice {
+                self.apply_upgrade(choice);
+            }
+            return;
+        }
         self.previous_player = self.player;
         self.elapsed += dt;
         self.damage_cooldown = (self.damage_cooldown - dt).max(0.0);
@@ -322,11 +336,11 @@ impl Game {
                             position: self.player + direction * 1.5,
                             velocity: direction * BULLET_SPEED,
                             lifetime: 1.35,
-                            damage: spec.damage,
+                            damage: spec.damage.saturating_add(self.damage_bonus),
                         });
                     }
                     self.ammo[self.current_weapon] -= 1;
-                    self.fire_cooldown = spec.fire_interval;
+                    self.fire_cooldown = (spec.fire_interval * self.fire_rate_scale).max(0.04);
                     if self.ammo[self.current_weapon] == 0 && self.reserve[self.current_weapon] > 0 {
                         self.begin_reload();
                     }
@@ -492,8 +506,12 @@ impl Game {
             true
         });
         let mut defeated_positions = Vec::new();
+        let mut defeated_positions_boss = false;
         self.enemies.retain(|enemy| {
             if enemy.health == 0 {
+                if enemy.kind == EnemyKind::Boss {
+                    defeated_positions_boss = true;
+                }
                 defeated_positions.push(enemy.position);
                 false
             } else {
@@ -503,6 +521,9 @@ impl Game {
         let defeated = defeated_positions.len() as u32;
         self.score += defeated * 100;
         self.kills += defeated;
+        if defeated_positions_boss {
+            self.upgrade_pending = true;
+        }
         for position in defeated_positions {
             if self.kills.is_multiple_of(3) && self.pickups.len() < MAX_PICKUPS {
                 let kind = if self.health < PLAYER_MAX_HEALTH && self.kills.is_multiple_of(2) {
@@ -522,7 +543,7 @@ impl Game {
             }
             if pickup.position.distance_squared(self.player) <= PICKUP_RADIUS * PICKUP_RADIUS {
                 match pickup.kind {
-                    PickupKind::Health => self.health = self.health.saturating_add(20).min(PLAYER_MAX_HEALTH),
+                    PickupKind::Health => self.health = self.health.saturating_add(20).min(self.max_health),
                     PickupKind::Ammo => {
                         let index = self.current_weapon;
                         self.reserve[index] = self.reserve[index].saturating_add(12).min(PLAYER_MAX_RESERVE[index]);
@@ -554,6 +575,19 @@ impl Game {
                 }
             }
         }
+    }
+
+    fn apply_upgrade(&mut self, choice: u8) {
+        match choice {
+            1 => self.damage_bonus = self.damage_bonus.saturating_add(1).min(3),
+            2 => self.fire_rate_scale = (self.fire_rate_scale - 0.10).max(0.65),
+            3 => {
+                self.max_health = self.max_health.saturating_add(20).min(160);
+                self.health = self.health.saturating_add(20).min(self.max_health);
+            }
+            _ => return,
+        }
+        self.upgrade_pending = false;
     }
 
     fn begin_reload(&mut self) {
@@ -905,13 +939,14 @@ mod tests {
     fn health_pickup_restores_health_without_exceeding_maximum() {
         let mut game = Game::new(80, 24);
         game.health = 90;
+        game.max_health = 120;
         game.pickups.push(Pickup {
             position: game.player,
             kind: PickupKind::Health,
             lifetime: 5.0,
         });
         game.update(1.0 / 120.0, 80, 24, &InputState::default());
-        assert_eq!(game.health, PLAYER_MAX_HEALTH);
+        assert_eq!(game.health, 110);
         assert!(game.pickups.is_empty());
     }
 
@@ -972,6 +1007,39 @@ mod tests {
             game.update(0.1, 80, 24, &InputState::default());
         }
         assert_eq!(game.enemy_projectiles.len(), 5);
+    }
+
+    #[test]
+    fn boss_defeat_unlocks_a_choice_of_permanent_run_upgrades() {
+        let mut game = Game::new(80, 24);
+        game.enemies.push(Enemy {
+            position: game.player + Vec2::X * 3.0,
+            health: 0,
+            kind: EnemyKind::Boss,
+            attack_windup: 0.0,
+            hit_flash: 0.0,
+            attack_cooldown: 0.0,
+        });
+        game.update(1.0 / 120.0, 80, 24, &InputState::default());
+        assert!(game.upgrade_pending);
+
+        let mut choice = InputState::default();
+        choice.upgrade_choice = Some(1);
+        game.update(1.0 / 120.0, 80, 24, &choice);
+        assert_eq!(game.damage_bonus, 1);
+        assert!(!game.upgrade_pending);
+    }
+
+    #[test]
+    fn vitality_upgrade_increases_the_health_cap_and_restores_health() {
+        let mut game = Game::new(80, 24);
+        game.health = 80;
+        game.upgrade_pending = true;
+        let mut choice = InputState::default();
+        choice.upgrade_choice = Some(3);
+        game.update(1.0 / 120.0, 80, 24, &choice);
+        assert_eq!(game.max_health, 120);
+        assert_eq!(game.health, 100);
     }
 
     #[test]

@@ -10,6 +10,7 @@ pub struct InputState {
     pub reload_requested: bool,
     pub dash_requested: bool,
     pub restart_requested: bool,
+    pub upgrade_choice: Option<u8>,
     pub weapon_delta: i8,
 }
 
@@ -28,6 +29,9 @@ impl InputState {
                                 KeyCode::Char('r') | KeyCode::Char('R') => self.reload_requested = true,
                                 KeyCode::Char(' ') => self.dash_requested = true,
                                 KeyCode::Enter => self.restart_requested = true,
+                                KeyCode::Char('1') => self.upgrade_choice = Some(1),
+                                KeyCode::Char('2') => self.upgrade_choice = Some(2),
+                                KeyCode::Char('3') => self.upgrade_choice = Some(3),
                                 KeyCode::Char('q') | KeyCode::Char('Q') => self.weapon_delta -= 1,
                                 KeyCode::Char('e') | KeyCode::Char('E') => self.weapon_delta += 1,
                                 _ => {}
@@ -56,6 +60,7 @@ impl InputState {
         self.reload_requested = false;
         self.dash_requested = false;
         self.restart_requested = false;
+        self.upgrade_choice = None;
         self.weapon_delta = 0;
     }
 

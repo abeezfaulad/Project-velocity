@@ -183,9 +183,10 @@ impl Renderer {
         }
         if self.height > 0 {
             let hud = format!(
-                " WAVE {} | HP {}/100 | {} | {} {}/{} +{} | {} | {:.0} FPS | {:.2} ms | SCORE {} | WASD move | mouse aim/fire | R reload | Q/E/wheel switch | SPACE dash | ESC quit ",
+                " WAVE {} | HP {}/{} | {} | {} {}/{} +{} | {} | {:.0} FPS | {:.2} ms | SCORE {} | WASD move | mouse aim/fire | R reload | Q/E/wheel switch | SPACE dash | ESC quit ",
                 game.wave,
                 game.health,
+                game.max_health,
                 if game.alive { "ALIVE" } else { "DOWN" },
                 game.weapon_name(),
                 game.ammo[game.current_weapon],
@@ -209,6 +210,18 @@ impl Renderer {
                 SetForegroundColor(Color::White),
                 SetBackgroundColor(Color::Black),
                 Print(hud)
+            )?;
+        }
+        if game.upgrade_pending && self.width > 0 && self.height > 2 {
+            let message = "BOSS DEFEATED | UPGRADE: 1 DAMAGE  2 FIRE RATE  3 VITALITY";
+            let message: String = message.chars().take(usize::from(self.width)).collect();
+            let x = self.width.saturating_sub(message.chars().count() as u16) / 2;
+            queue!(
+                out,
+                MoveTo(x, self.height / 2),
+                SetForegroundColor(Color::White),
+                SetBackgroundColor(Color::DarkBlue),
+                Print(message)
             )?;
         }
         if !game.alive && self.width > 0 && self.height > 2 {
