@@ -17,9 +17,8 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
-          # GitHub's synthetic PR merge ref may not be fetchable in all contexts.
-          # Validate the actual PR head commit; pushes use the event SHA.
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Use the source branch for PRs, avoiding unavailable synthetic merge refs.
+          ref: ${{ github.head_ref || github.ref_name }}
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
