@@ -1127,6 +1127,8 @@ mod tests {
         let mut game = Game::new_campaign(80, 24);
         for (mission, boss_wave) in [(2, 5), (3, 10)] {
             game.wave = boss_wave;
+            game.boss_spawned_wave = boss_wave;
+            game.wave_spawn_remaining = 0;
             game.enemies.push(Enemy {
                 position: game.player + Vec2::X * 3.0,
                 health: 0,
@@ -1143,6 +1145,8 @@ mod tests {
             game.update(1.0 / 120.0, 80, 24, &choice);
         }
         game.wave = 15;
+        game.boss_spawned_wave = 15;
+        game.wave_spawn_remaining = 0;
         game.enemies.push(Enemy {
             position: game.player + Vec2::X * 3.0,
             health: 0,
