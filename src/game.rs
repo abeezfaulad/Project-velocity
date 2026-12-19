@@ -134,6 +134,10 @@ impl Game {
         WEAPONS[self.current_weapon].name
     }
 
+    pub fn dash_ready(&self) -> bool {
+        self.dash_cooldown <= 0.0
+    }
+
     pub fn update(&mut self, dt: f32, width: u16, height: u16, input: &InputState) {
         self.previous_player = self.player;
         self.elapsed += dt;
