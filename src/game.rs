@@ -197,6 +197,7 @@ pub struct Game {
     fire_cooldown: f32,
     spawn_timer: f32,
     wave_timer: f32,
+    wave_clear_timer: f32,
     spawn_count: u32,
     wave_spawn_remaining: u32,
     boss_spawned_wave: u32,
@@ -251,6 +252,7 @@ impl Game {
             fire_cooldown: 0.0,
             spawn_timer: 1.0,
             wave_timer: 24.0,
+            wave_clear_timer: 0.0,
             spawn_count: 0,
             wave_spawn_remaining: 6,
             boss_spawned_wave: 0,
@@ -296,14 +298,6 @@ impl Game {
         self.fire_cooldown = (self.fire_cooldown - dt).max(0.0);
         self.dash_cooldown = (self.dash_cooldown - dt).max(0.0);
         self.spawn_timer -= dt;
-        self.wave_timer -= dt;
-        if self.wave_timer <= 0.0 {
-            self.wave += 1;
-            self.wave_timer = 24.0;
-            self.wave_spawn_remaining = (4 + self.wave * 2).min(30);
-            self.spawn_timer = 0.0;
-        }
-
         if input.weapon_delta != 0 {
             let count = WEAPONS.len() as i32;
             self.current_weapon = (self.current_weapon as i32 + i32::from(input.weapon_delta)).rem_euclid(count) as usize;
@@ -579,6 +573,7 @@ impl Game {
                     self.campaign_mission += 1;
                     self.wave = (u32::from(self.campaign_mission) - 1) * 5 + 1;
                     self.wave_timer = 24.0;
+                    self.wave_clear_timer = 0.0;
                     self.wave_spawn_remaining = (4 + self.wave * 2).min(30);
                     self.spawn_timer = 0.0;
                 }
@@ -630,6 +625,20 @@ impl Game {
             }
         }
         self.pickups = remaining_pickups;
+
+        let boss_waiting = self.wave.is_multiple_of(5) && self.boss_spawned_wave != self.wave;
+        if !self.upgrade_pending && !boss_waiting && self.wave_spawn_remaining == 0 && self.enemies.is_empty() {
+            self.wave_clear_timer += dt;
+            if self.wave_clear_timer >= 2.5 {
+                self.wave += 1;
+                self.wave_timer = 24.0;
+                self.wave_clear_timer = 0.0;
+                self.wave_spawn_remaining = (4 + self.wave * 2).min(30);
+                self.spawn_timer = 0.0;
+            }
+        } else {
+            self.wave_clear_timer = 0.0;
+        }
 
         if self.alive && self.dash_timer <= 0.0 && self.damage_cooldown <= 0.0 {
             let contact_damage = self
@@ -690,6 +699,50 @@ pub fn player_color() -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wave_waits_until_all_budgeted_enemies_are_defeated() {
+        let mut game = Game::new(80, 24);
+        let input = InputState::default();
+        game.wave_spawn_remaining = 0;
+        game.enemies.push(Enemy {
+            position: game.player + Vec2::X * 10.0,
+            health: 10,
+            kind: EnemyKind::Grunt,
+            attack_windup: 0.0,
+            hit_flash: 0.0,
+            attack_cooldown: 0.0,
+        });
+
+        for _ in 0..600 {
+            game.update(1.0 / 120.0, 80, 24, &input);
+        }
+        assert_eq!(game.wave, 1);
+
+        game.enemies.clear();
+        for _ in 0..299 {
+            game.update(1.0 / 120.0, 80, 24, &input);
+        }
+        assert_eq!(game.wave, 1);
+        game.update(1.0 / 120.0, 80, 24, &input);
+        assert_eq!(game.wave, 2);
+    }
+
+    #[test]
+    fn scheduled_boss_prevents_wave_clear_transition() {
+        let mut game = Game::new(80, 24);
+        let input = InputState::default();
+        game.wave = 5;
+        game.wave_spawn_remaining = 0;
+        game.spawn_timer = 100.0;
+
+        for _ in 0..600 {
+            game.update(1.0 / 120.0, 80, 24, &input);
+        }
+        assert_eq!(game.wave, 5);
+        assert_eq!(game.boss_spawned_wave, 5);
+        assert!(game.enemies.iter().any(|enemy| enemy.kind == EnemyKind::Boss));
+    }
 
     #[test]
     fn player_does_not_move_without_input() {
