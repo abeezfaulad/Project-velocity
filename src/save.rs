@@ -59,12 +59,11 @@ fn save_path() -> io::Result<PathBuf> {
 
 pub fn save_best_run(record: &RunRecord) -> io::Result<()> {
     let path = save_path()?;
-    if let Ok(contents) = fs::read_to_string(&path) {
-        if let Ok(existing) = RunRecord::decode(&contents) {
-            if existing.score >= record.score {
-                return Ok(());
-            }
-        }
+    if let Ok(contents) = fs::read_to_string(&path)
+        && let Ok(existing) = RunRecord::decode(&contents)
+        && existing.score >= record.score
+    {
+        return Ok(());
     }
     let directory = path.parent().ok_or_else(|| {
         io::Error::new(io::ErrorKind::InvalidInput, "save path has no parent directory")
