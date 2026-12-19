@@ -431,6 +431,7 @@ impl Game {
         let mut incoming_damage = 0_u8;
         let player_position = self.player;
         let player_alive = self.alive;
+        let obstacles = &self.obstacles;
         self.enemy_projectiles.retain_mut(|projectile| {
             projectile.position += projectile.velocity * dt;
             projectile.lifetime -= dt;
@@ -442,7 +443,7 @@ impl Game {
             {
                 return false;
             }
-            if blocked(projectile.position, 0.35, &self.obstacles) {
+            if blocked(projectile.position, 0.35, obstacles) {
                 return false;
             }
             if player_alive && projectile.position.distance_squared(player_position) <= 1.2 * 1.2 {
@@ -914,6 +915,39 @@ mod tests {
             game.update(0.1, 80, 24, &InputState::default());
         }
         assert_eq!(game.enemy_projectiles.len(), 5);
+    }
+
+    #[test]
+    fn elite_and_boss_profiles_are_distinct_from_regular_enemies() {
+        assert!(EnemyKind::Elite.health() > EnemyKind::Heavy.health());
+        assert!(EnemyKind::Boss.health() > EnemyKind::Elite.health());
+        assert!(EnemyKind::Shooter.speed() < EnemyKind::Runner.speed());
+    }
+
+    #[test]
+    fn three_defeats_create_bounded_pickups() {
+        let mut game = Game::new(80, 24);
+        for offset in [3.0, 6.0, 9.0] {
+            let target = game.player + Vec2::X * offset;
+            game.enemies.push(Enemy {
+                position: target,
+                health: 1,
+                kind: EnemyKind::Grunt,
+                attack_windup: 0.0,
+                hit_flash: 0.0,
+                attack_cooldown: 0.0,
+            });
+            game.projectiles.push(Projectile {
+                position: target,
+                velocity: Vec2::ZERO,
+                lifetime: 1.0,
+                damage: 1,
+            });
+        }
+        game.update(1.0 / 120.0, 80, 24, &InputState::default());
+        assert_eq!(game.kills, 3);
+        assert_eq!(game.pickups.len(), 3);
+        assert!(game.pickups.len() <= MAX_PICKUPS);
     }
 
     #[test]
