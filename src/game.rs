@@ -384,7 +384,7 @@ mod tests {
         input.handle(crossterm::event::Event::Key(crossterm::event::KeyEvent::new(
             crossterm::event::KeyCode::Char('d'), crossterm::event::KeyModifiers::NONE)));
         game.health = 20;
-        game.enemies.push(Enemy { position: game.player, health: 10 });
+        game.enemies.push(Enemy { position: game.player, health: 10, kind: EnemyKind::Grunt });
         game.update(1.0 / 120.0, 80, 24, &input);
         assert!(!game.alive);
         assert_eq!(game.health, 0);
@@ -457,7 +457,7 @@ mod tests {
         let mut game = Game::new(80, 24);
         let mut input = InputState::default();
         input.dash_requested = true;
-        game.enemies.push(Enemy { position: game.player, health: 10 });
+        game.enemies.push(Enemy { position: game.player, health: 10, kind: EnemyKind::Grunt });
         game.update(1.0 / 120.0, 80, 24, &input);
         assert_eq!(game.health, 100);
     }
