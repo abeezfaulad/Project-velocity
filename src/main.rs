@@ -77,6 +77,7 @@ fn main() -> anyhow::Result<()> {
 
         while accumulator >= fixed_dt {
             game.update(fixed_dt, width, height, &input);
+            input.clear_commands();
             accumulator -= fixed_dt;
         }
 
