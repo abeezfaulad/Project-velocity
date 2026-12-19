@@ -97,15 +97,22 @@ impl Renderer {
             }
         }
         if self.height > 0 {
+            let hud = format!(" HP {}/100 | {} | {} {}/{} +{} | {} | {:.0} FPS | {:.2} ms | SCORE {} | WASD move | mouse aim/fire | R reload | Q/E/wheel switch | SPACE dash | ESC quit ",
+                game.health, if game.alive { "ALIVE" } else { "DOWN" }, game.weapon_name(),
+                game.ammo[game.current_weapon],
+                [12, 30, 6][game.current_weapon],
+                game.reserve[game.current_weapon],
+                if game.reloading { "RELOADING" } else if game.dash_cooldown <= 0.0 { "DASH READY" } else { "DASH COOLDOWN" },
+                fps, frame_ms, game.score);
+            let hud: String = hud.chars().take(usize::from(self.width)).collect();
             queue!(out, MoveTo(0, self.height - 1), SetForegroundColor(Color::White),
-                SetBackgroundColor(Color::Black),
-                Print(format!(" VELOCITY | HP {}/100 | {} | {} {}/{} +{} | {} | {:.0} FPS | {:.2} ms | SCORE {} | WASD move | mouse aim/fire | R reload | Q/E or wheel switch | SPACE dash | ESC quit ",
-                    game.health, if game.alive { "ALIVE" } else { "DOWN" }, game.weapon_name(),
-                    game.ammo[game.current_weapon],
-                    [12, 30, 6][game.current_weapon],
-                    game.reserve[game.current_weapon],
-                    if game.reloading { "RELOADING" } else if game.dash_cooldown <= 0.0 { "DASH READY" } else { "DASHING/COOLDOWN" },
-                    fps, frame_ms, game.score)))?;
+                SetBackgroundColor(Color::Black), Print(hud))?;
+        }
+        if !game.alive && self.width > 0 && self.height > 2 {
+            let message = "YOU ARE DOWN - PRESS ENTER TO RESTART";
+            let x = self.width.saturating_sub(message.len() as u16) / 2;
+            queue!(out, MoveTo(x, self.height / 2), SetForegroundColor(Color::White),
+                SetBackgroundColor(Color::DarkRed), Print(message))?;
         }
         queue!(out, SetForegroundColor(Color::Reset), SetBackgroundColor(Color::Reset))?;
         out.flush()
