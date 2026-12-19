@@ -1,0 +1,16 @@
+[package]
+name = "project-velocity"
+version = "0.1.0"
+edition = "2024"
+description = "A real-time, mouse-aimed terminal shooter"
+license = "MIT"
+
+[dependencies]
+anyhow = "1"
+crossterm = "0.28"
+glam = "0.29"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"
