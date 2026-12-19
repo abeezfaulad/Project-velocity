@@ -189,7 +189,7 @@ pub struct Game {
 
 impl Game {
     pub fn new(width: u16, height: u16) -> Self {
-        let seed = (u64::from(width) << 32) | u64::from(height) | 0x5645_4C4F_4349_5459;
+        let seed = (u64::from(width) << 32) ^ u64::from(height) ^ 0x5645_4C4F_4349_5459;
         Self::new_seeded(width, height, seed)
     }
 
