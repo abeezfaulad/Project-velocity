@@ -15,6 +15,7 @@ A real-time, mouse-aimed terminal shooter built in Rust. Project Velocity uses c
 - 120 Hz fixed-step simulation target and 60 FPS presentation target.
 - Interpolated player rendering and a changed-cell terminal output cache.
 - FPS/frame-time HUD and terminal resize handling.
+- Brief player/enemy hit flashes for readable damage feedback.
 - Terminal state restoration on normal exit and unwinding.
 
 This remains an early engine prototype. Heavy enemies now use a telegraphed ranged attack with visible hostile projectiles; other ranged archetypes, advanced wave pacing, bosses, arena obstacles, pickups, survival/campaign progression, presentation effects and networking remain open. Terminal emulator behavior and sustained frame-time performance still require qualification.
