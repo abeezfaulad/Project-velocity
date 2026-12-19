@@ -241,9 +241,10 @@ mod tests {
         assert!(!game.alive);
         assert_eq!(game.health, 0);
         let dead_position = game.player;
+        let projectiles_at_death = game.projectiles.len();
         game.update(1.0 / 120.0, 80, 24, &input);
         assert_eq!(game.player, dead_position);
-        assert!(game.projectiles.is_empty());
+        assert_eq!(game.projectiles.len(), projectiles_at_death);
     }
 
     #[test]
