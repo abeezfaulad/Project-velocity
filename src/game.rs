@@ -159,6 +159,23 @@ mod tests {
     }
 
     #[test]
+    fn projectile_damages_enemy_and_awards_score_on_defeat() {
+        let mut game = Game::new(80, 24);
+        let mut input = InputState::default();
+        input.mouse_cell = (60, 11);
+        let target = game.player + Vec2::X * 1.5;
+        game.enemies.push(Enemy { position: target, health: 1 });
+        game.projectiles.push(Projectile {
+            position: target,
+            velocity: Vec2::ZERO,
+            lifetime: 1.0,
+        });
+        game.update(1.0 / 120.0, 80, 24, &input);
+        assert!(game.enemies.is_empty());
+        assert_eq!(game.score, 100);
+    }
+
+    #[test]
     fn interpolation_stays_between_snapshots() {
         let mut game = Game::new(80, 24);
         let mut input = InputState::default();
