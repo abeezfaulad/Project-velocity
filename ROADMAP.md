@@ -39,8 +39,9 @@ Project Velocity is a real-time terminal-native shooter. The target experience i
 - [x] Define weapon data and weapon state for sidearm, rifle and shotgun.
 - [x] Implement magazines, reserve ammo, reload timing, fire cadence and weapon switching.
 - [x] Add directional dash with cooldown and contact-damage immunity while dashing.
-- [ ] Add hit markers, damage feedback and a clear game-over/restart flow.
-- [ ] Add a combat integration test that simulates a complete encounter.
+- [ ] Add hit markers and damage feedback.
+- [x] Add a clear game-over/restart flow.
+- [x] Add focused combat integration coverage for weapon firing, reload, dash and death.
 
 **Exit gate:** the player can take damage, defeat enemies, reload, switch weapons, dash, die and restart; all state transitions are tested.
 
