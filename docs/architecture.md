@@ -21,7 +21,7 @@ The current renderer still performs a full software scene composition each frame
 
 ## Gameplay slice
 
-The current slice includes continuous normalized movement, mouse aiming, automatic fire while the left button is held, projectile lifetime and bounds cleanup, periodic enemy spawning, simple enemy pursuit, enemy health and score on defeat. Player health starts at 100; an enemy within the contact radius deals 20 damage, with a 0.75-second damage cooldown. At zero health the player enters a dead state, movement and new firing stop, and enemies/projectiles continue to update.
+The current slice includes continuous normalized movement, mouse aiming, automatic fire while the left button is held, projectile lifetime and bounds cleanup, periodic enemy spawning, simple enemy pursuit, enemy health and score on defeat. Player health starts at 100; an enemy within the contact radius deals 20 damage, with a 0.75-second damage cooldown. At zero health the player enters a dead state, movement and new firing stop, and enemies/projectiles continue to update. Combat currently has three data-configured weapons: a 12-round sidearm, 30-round rifle and six-round five-pellet shotgun. Each has independent magazine/reserve ammunition, fire cadence and reload duration. Reloading is timed and transfers only available reserve rounds. Weapon selection wraps in either direction. A directional dash lasts 0.13 seconds, has a 1.15-second cooldown and prevents contact damage while active.
 
 Collision is intentionally simple circle-distance testing in virtual-pixel coordinates. It is a prototype rule, not yet a general broad-phase/narrow-phase collision framework.
 
@@ -33,6 +33,6 @@ The terminal guard restores raw mode, mouse capture, cursor visibility and alter
 
 1. Add deterministic simulation tests for projectile/enemy collisions, spawn behavior and bounds.
 2. Introduce a dedicated world/viewport transform and configurable terminal aspect correction.
-3. Add player health, enemy contact damage, weapons and effects as separate systems.
+3. Continue combat with hit feedback, death/restart flow and a full encounter integration test.
 4. Add terminal-emulator benchmarks before claiming a sustained frame rate.
 5. Add panic-path and resize integration tests where the platform permits them.
