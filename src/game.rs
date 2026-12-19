@@ -110,7 +110,7 @@ pub struct Pickup {
     pub lifetime: f32,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Obstacle {
     pub center: Vec2,
     pub half_extents: Vec2,
@@ -125,6 +125,29 @@ fn blocked(position: Vec2, radius: f32, obstacles: &[Obstacle]) -> bool {
     obstacles.iter().any(|obstacle| overlaps_obstacle(position, radius, obstacle))
 }
 
+fn generate_obstacles(width: u16, height: u16, seed: u64) -> Vec<Obstacle> {
+    if width <= 36 || height <= 14 {
+        return Vec::new();
+    }
+    let world_width = f32::from(width);
+    let world_height = f32::from(height.saturating_sub(2)) * 2.0;
+    let mut state = seed.max(1);
+    let mut obstacles = Vec::with_capacity(4);
+    for (base_x, base_y) in [(0.23, 0.28), (0.77, 0.28), (0.23, 0.72), (0.77, 0.72)] {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        let jitter_x = (state % 9) as f32 - 4.0;
+        state = state.rotate_left(17).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let jitter_y = (state % 7) as f32 - 3.0;
+        obstacles.push(Obstacle {
+            center: Vec2::new(world_width * base_x + jitter_x, world_height * base_y + jitter_y),
+            half_extents: Vec2::new(1.5, 2.5),
+        });
+    }
+    obstacles
+}
+
 pub struct Game {
     pub player: Vec2,
     previous_player: Vec2,
@@ -133,6 +156,7 @@ pub struct Game {
     pub enemy_projectiles: Vec<Projectile>,
     pub enemies: Vec<Enemy>,
     pub obstacles: Vec<Obstacle>,
+    pub arena_seed: u64,
     pub pickups: Vec<Pickup>,
     pub health: u8,
     pub damage_flash: f32,
@@ -161,6 +185,11 @@ pub struct Game {
 
 impl Game {
     pub fn new(width: u16, height: u16) -> Self {
+        let seed = (u64::from(width) << 32) | u64::from(height) | 0x5645_4C4F_4349_5459;
+        Self::new_seeded(width, height, seed)
+    }
+
+    pub fn new_seeded(width: u16, height: u16, seed: u64) -> Self {
         let world_height = f32::from(height.saturating_sub(2)) * 2.0;
         let player = Vec2::new(f32::from(width) * 0.5, world_height * 0.5);
         Self {
@@ -170,18 +199,8 @@ impl Game {
             projectiles: Vec::new(),
             enemy_projectiles: Vec::new(),
             enemies: Vec::new(),
-            obstacles: if width > 36 && height > 14 {
-                let w = f32::from(width);
-                let h = world_height;
-                vec![
-                    Obstacle { center: Vec2::new(w * 0.25, h * 0.30), half_extents: Vec2::new(1.5, 2.5) },
-                    Obstacle { center: Vec2::new(w * 0.75, h * 0.30), half_extents: Vec2::new(1.5, 2.5) },
-                    Obstacle { center: Vec2::new(w * 0.25, h * 0.70), half_extents: Vec2::new(1.5, 2.5) },
-                    Obstacle { center: Vec2::new(w * 0.75, h * 0.70), half_extents: Vec2::new(1.5, 2.5) },
-                ]
-            } else {
-                Vec::new()
-            },
+            obstacles: generate_obstacles(width, height, seed),
+            arena_seed: seed,
             pickups: Vec::new(),
             health: PLAYER_MAX_HEALTH,
             damage_flash: 0.0,
@@ -832,6 +851,17 @@ mod tests {
         assert_eq!(game.health, 88);
         assert!(game.damage_flash > 0.0);
         assert!(game.enemy_projectiles.is_empty());
+    }
+
+    #[test]
+    fn seeded_arena_generation_is_reproducible_and_varies_by_seed() {
+        let first = Game::new_seeded(100, 35, 12345);
+        let repeat = Game::new_seeded(100, 35, 12345);
+        let alternate = Game::new_seeded(100, 35, 12346);
+        assert_eq!(first.obstacles.len(), 4);
+        assert_eq!(first.obstacles[0].center, repeat.obstacles[0].center);
+        assert_ne!(first.obstacles[0].center, alternate.obstacles[0].center);
+        assert_eq!(first.arena_seed, 12345);
     }
 
     #[test]

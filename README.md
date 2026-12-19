@@ -12,14 +12,15 @@ A real-time, mouse-aimed terminal shooter built in Rust. Project Velocity uses c
 - Three weapons: sidearm, rapid-fire rifle and spread shotgun, each with its own magazine and reserve pool.
 - Timed reloads, automatic empty-magazine reload, weapon switching and directional dash with cooldown.
 - Six enemy archetypes: grunt, runner, heavy, ranged shooter, elite and a boss on every fifth wave. Attacks have visible windups; bosses fire a five-projectile fan.
-- Deterministic wave spawn budgets, four arena obstacles with collision, and health/ammo pickups dropped during combat.
+- Deterministic wave spawn budgets, seeded procedural arena layouts with obstacle collision, and health/ammo pickups dropped during combat.
+- A headless performance smoke benchmark for simulation throughput and buffered rendering work.
 - 120 Hz fixed-step simulation target and 60 FPS presentation target.
 - Interpolated player rendering and a changed-cell terminal output cache.
 - FPS/frame-time HUD and terminal resize handling.
 - Brief player/enemy hit flashes for readable damage feedback.
 - Terminal state restoration on normal exit and unwinding.
 
-This remains an early engine prototype. Heavy enemies now use a telegraphed ranged attack with visible hostile projectiles; advanced survival pacing, campaign progression, presentation effects and networking remain open. Terminal emulator behavior and sustained frame-time performance still require qualification.
+This remains an early engine prototype. Advanced survival pacing, campaign progression, presentation effects and networking remain open. Terminal emulator behavior and sustained frame-time performance still require qualification.
 
 ## Build and run
 
@@ -30,6 +31,7 @@ cargo run
 cargo test
 cargo fmt --all -- --check
 cargo clippy --all-targets --all-features -- -D warnings
+cargo run --release --bin velocity-bench
 ```
 
 Controls: WASD/arrows move; mouse aims; hold left mouse to fire; R reloads; Q/E or mouse wheel switches weapons; Space dashes; Escape quits. Press Enter after defeat to restart.
