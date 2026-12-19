@@ -21,7 +21,7 @@ The current renderer still performs a full software scene composition each frame
 
 ## Gameplay slice
 
-The current slice includes continuous normalized movement, mouse aiming, automatic fire while the left button is held, projectile lifetime and bounds cleanup, periodic enemy spawning, simple enemy pursuit, enemy health and score on defeat.
+The current slice includes continuous normalized movement, mouse aiming, automatic fire while the left button is held, projectile lifetime and bounds cleanup, periodic enemy spawning, simple enemy pursuit, enemy health and score on defeat. Player health starts at 100; an enemy within the contact radius deals 20 damage, with a 0.75-second damage cooldown. At zero health the player enters a dead state, movement and new firing stop, and enemies/projectiles continue to update.
 
 Collision is intentionally simple circle-distance testing in virtual-pixel coordinates. It is a prototype rule, not yet a general broad-phase/narrow-phase collision framework.
 
