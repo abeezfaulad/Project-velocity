@@ -50,6 +50,12 @@ impl InputState {
         true
     }
 
+    pub fn clear_commands(&mut self) {
+        self.reload_requested = false;
+        self.dash_requested = false;
+        self.weapon_delta = 0;
+    }
+
     pub fn axis(&self) -> glam::Vec2 {
         let mut v = glam::Vec2::ZERO;
         if self.keys.contains(&KeyCode::Char('w')) || self.keys.contains(&KeyCode::Up) { v.y -= 1.0; }
