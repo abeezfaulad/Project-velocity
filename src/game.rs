@@ -4,8 +4,10 @@ use glam::Vec2;
 use crate::input::InputState;
 
 const PLAYER_SPEED: f32 = 30.0;
-const BULLET_SPEED: f32 = 75.0;
-const FIRE_INTERVAL: f32 = 0.12;
+const DASH_SPEED: f32 = 92.0;
+const DASH_DURATION: f32 = 0.13;
+const DASH_COOLDOWN: f32 = 1.15;
+const BULLET_SPEED: f32 = 78.0;
 const ENEMY_SPEED: f32 = 8.0;
 const PLAYER_MAX_HEALTH: u8 = 100;
 const ENEMY_CONTACT_DAMAGE: u8 = 20;
@@ -13,10 +15,28 @@ const PLAYER_DAMAGE_COOLDOWN: f32 = 0.75;
 const ENEMY_CONTACT_RADIUS: f32 = 1.6;
 
 #[derive(Clone, Copy)]
+struct WeaponSpec {
+    name: &'static str,
+    magazine: u16,
+    reload_seconds: f32,
+    fire_interval: f32,
+    damage: u8,
+    pellets: u8,
+    spread: f32,
+}
+
+const WEAPONS: [WeaponSpec; 3] = [
+    WeaponSpec { name: "SIDEARM", magazine: 12, reload_seconds: 1.0, fire_interval: 0.24, damage: 1, pellets: 1, spread: 0.0 },
+    WeaponSpec { name: "RIFLE", magazine: 30, reload_seconds: 1.35, fire_interval: 0.095, damage: 1, pellets: 1, spread: 0.0 },
+    WeaponSpec { name: "SHOTGUN", magazine: 6, reload_seconds: 1.55, fire_interval: 0.62, damage: 1, pellets: 5, spread: 0.24 },
+];
+
+#[derive(Clone, Copy)]
 pub struct Projectile {
     pub position: Vec2,
     pub velocity: Vec2,
     pub lifetime: f32,
+    pub damage: u8,
 }
 
 #[derive(Clone, Copy)]
@@ -33,6 +53,14 @@ pub struct Game {
     pub enemies: Vec<Enemy>,
     pub health: u8,
     pub alive: bool,
+    pub current_weapon: usize,
+    pub ammo: [u16; 3],
+    pub reserve: [u16; 3],
+    pub reloading: bool,
+    reload_timer: f32,
+    dash_cooldown: f32,
+    dash_timer: f32,
+    dash_direction: Vec2,
     damage_cooldown: f32,
     fire_cooldown: f32,
     spawn_timer: f32,
@@ -52,6 +80,14 @@ impl Game {
             enemies: Vec::new(),
             health: PLAYER_MAX_HEALTH,
             alive: true,
+            current_weapon: 0,
+            ammo: [12, 30, 6],
+            reserve: [48, 120, 30],
+            reloading: false,
+            reload_timer: 0.0,
+            dash_cooldown: 0.0,
+            dash_timer: 0.0,
+            dash_direction: Vec2::X,
             damage_cooldown: 0.0,
             fire_cooldown: 0.0,
             spawn_timer: 1.0,
@@ -60,22 +96,58 @@ impl Game {
         }
     }
 
+    pub fn weapon_name(&self) -> &'static str {
+        WEAPONS[self.current_weapon].name
+    }
+
     pub fn update(&mut self, dt: f32, width: u16, height: u16, input: &InputState) {
         self.previous_player = self.player;
         self.elapsed += dt;
         self.damage_cooldown = (self.damage_cooldown - dt).max(0.0);
         self.fire_cooldown = (self.fire_cooldown - dt).max(0.0);
+        self.dash_cooldown = (self.dash_cooldown - dt).max(0.0);
         self.spawn_timer -= dt;
+
+        if input.weapon_delta != 0 {
+            let count = WEAPONS.len() as i32;
+            self.current_weapon = (self.current_weapon as i32 + i32::from(input.weapon_delta)).rem_euclid(count) as usize;
+            self.fire_cooldown = 0.0;
+        }
+
+        if self.reloading {
+            self.reload_timer -= dt;
+            if self.reload_timer <= 0.0 {
+                let spec = WEAPONS[self.current_weapon];
+                let needed = spec.magazine.saturating_sub(self.ammo[self.current_weapon]);
+                let loaded = needed.min(self.reserve[self.current_weapon]);
+                self.ammo[self.current_weapon] += loaded;
+                self.reserve[self.current_weapon] -= loaded;
+                self.reloading = false;
+                self.reload_timer = 0.0;
+            }
+        } else if input.reload_requested {
+            self.begin_reload();
+        }
 
         if self.alive {
             let mut direction = input.axis();
             if direction.length_squared() > 1.0 {
                 direction = direction.normalize();
             }
-            self.player += direction * PLAYER_SPEED * dt;
+            if input.dash_requested && self.dash_cooldown <= 0.0 {
+                self.dash_direction = if direction.length_squared() > 0.001 { direction } else { self.aim };
+                self.dash_timer = DASH_DURATION;
+                self.dash_cooldown = DASH_COOLDOWN;
+            }
+            if self.dash_timer > 0.0 {
+                self.dash_timer = (self.dash_timer - dt).max(0.0);
+                self.player += self.dash_direction * DASH_SPEED * dt;
+            } else {
+                self.player += direction * PLAYER_SPEED * dt;
+            }
 
             let max_x = f32::from(width.saturating_sub(1)).max(1.0);
-            let max_y = f32::from(height.saturating_sub(2)).mul_add(2.0, 0.0).max(1.0);
+            let max_y = f32::from(height.saturating_sub(2)).max(1.0) * 2.0;
             self.player.x = self.player.x.clamp(1.0, max_x);
             self.player.y = self.player.y.clamp(1.0, max_y);
 
@@ -88,13 +160,31 @@ impl Game {
                 self.aim = delta.normalize();
             }
 
-            if input.firing && self.fire_cooldown <= 0.0 {
-                self.projectiles.push(Projectile {
-                    position: self.player + self.aim * 1.5,
-                    velocity: self.aim * BULLET_SPEED,
-                    lifetime: 1.5,
-                });
-                self.fire_cooldown = FIRE_INTERVAL;
+            if input.firing && self.fire_cooldown <= 0.0 && !self.reloading {
+                let spec = WEAPONS[self.current_weapon];
+                if self.ammo[self.current_weapon] > 0 {
+                    for pellet in 0..spec.pellets {
+                        let offset = if spec.pellets == 1 {
+                            0.0
+                        } else {
+                            (f32::from(pellet) / f32::from(spec.pellets - 1) - 0.5) * 2.0 * spec.spread
+                        };
+                        let direction = Vec2::from_angle(offset).rotate(self.aim);
+                        self.projectiles.push(Projectile {
+                            position: self.player + direction * 1.5,
+                            velocity: direction * BULLET_SPEED,
+                            lifetime: 1.35,
+                            damage: spec.damage,
+                        });
+                    }
+                    self.ammo[self.current_weapon] -= 1;
+                    self.fire_cooldown = spec.fire_interval;
+                    if self.ammo[self.current_weapon] == 0 && self.reserve[self.current_weapon] > 0 {
+                        self.begin_reload();
+                    }
+                } else if self.reserve[self.current_weapon] > 0 {
+                    self.begin_reload();
+                }
             }
         }
 
@@ -134,7 +224,7 @@ impl Game {
         self.projectiles.retain(|projectile| {
             for enemy in &mut self.enemies {
                 if projectile.position.distance_squared(enemy.position) <= 1.8 * 1.8 {
-                    enemy.health = enemy.health.saturating_sub(1);
+                    enemy.health = enemy.health.saturating_sub(projectile.damage);
                     return false;
                 }
             }
@@ -144,7 +234,7 @@ impl Game {
         self.enemies.retain(|enemy| enemy.health > 0);
         self.score += (before - self.enemies.len()) as u32 * 100;
 
-        if self.alive && self.damage_cooldown <= 0.0 {
+        if self.alive && self.dash_timer <= 0.0 && self.damage_cooldown <= 0.0 {
             let touching = self.enemies.iter().any(|enemy| {
                 enemy.position.distance_squared(self.player)
                     <= ENEMY_CONTACT_RADIUS * ENEMY_CONTACT_RADIUS
@@ -156,6 +246,17 @@ impl Game {
                     self.alive = false;
                 }
             }
+        }
+    }
+
+    fn begin_reload(&mut self) {
+        let spec = WEAPONS[self.current_weapon];
+        if !self.reloading
+            && self.ammo[self.current_weapon] < spec.magazine
+            && self.reserve[self.current_weapon] > 0
+        {
+            self.reloading = true;
+            self.reload_timer = spec.reload_seconds;
         }
     }
 
@@ -209,6 +310,7 @@ mod tests {
             position: target,
             velocity: Vec2::ZERO,
             lifetime: 1.0,
+            damage: 1,
         });
         game.update(1.0 / 120.0, 80, 24, &input);
         assert!(game.enemies.is_empty());
@@ -222,9 +324,7 @@ mod tests {
         game.enemies.push(Enemy { position: game.player, health: 10 });
         game.update(1.0 / 120.0, 80, 24, &input);
         assert_eq!(game.health, 80);
-        for _ in 0..30 {
-            game.update(1.0 / 120.0, 80, 24, &input);
-        }
+        for _ in 0..30 { game.update(1.0 / 120.0, 80, 24, &input); }
         assert_eq!(game.health, 80);
     }
 
@@ -245,6 +345,63 @@ mod tests {
         game.update(1.0 / 120.0, 80, 24, &input);
         assert_eq!(game.player, dead_position);
         assert_eq!(game.projectiles.len(), projectiles_at_death);
+    }
+
+    #[test]
+    fn weapon_switching_cycles_in_both_directions() {
+        let mut game = Game::new(80, 24);
+        let mut input = InputState::default();
+        input.weapon_delta = -1;
+        game.update(1.0 / 120.0, 80, 24, &input);
+        assert_eq!(game.current_weapon, 2);
+        input.weapon_delta = 1;
+        game.update(1.0 / 120.0, 80, 24, &input);
+        assert_eq!(game.current_weapon, 0);
+    }
+
+    #[test]
+    fn firing_consumes_one_round_and_creates_weapon_projectiles() {
+        let mut game = Game::new(80, 24);
+        let mut input = InputState::default();
+        input.firing = true;
+        game.update(1.0 / 120.0, 80, 24, &input);
+        assert_eq!(game.ammo[0], 11);
+        assert_eq!(game.projectiles.len(), 1);
+        input.weapon_delta = 2;
+        game.update(1.0 / 120.0, 80, 24, &input);
+        assert_eq!(game.ammo[2], 5);
+        assert_eq!(game.projectiles.len(), 6);
+    }
+
+    #[test]
+    fn reload_transfers_only_available_reserve_ammo() {
+        let mut game = Game::new(80, 24);
+        let mut input = InputState::default();
+        game.ammo[0] = 2;
+        game.reserve[0] = 5;
+        input.reload_requested = true;
+        game.update(1.0 / 120.0, 80, 24, &input);
+        assert!(game.reloading);
+        for _ in 0..120 { game.update(1.0 / 120.0, 80, 24, &InputState::default()); }
+        assert_eq!(game.ammo[0], 7);
+        assert_eq!(game.reserve[0], 0);
+        assert!(!game.reloading);
+    }
+
+    #[test]
+    fn dash_moves_in_requested_direction_and_has_cooldown() {
+        let mut game = Game::new(80, 24);
+        let mut input = InputState::default();
+        input.dash_requested = true;
+        input.handle(crossterm::event::Event::Key(crossterm::event::KeyEvent::new(
+            crossterm::event::KeyCode::Char('d'), crossterm::event::KeyModifiers::NONE)));
+        let before = game.player;
+        game.update(1.0 / 120.0, 80, 24, &input);
+        assert!(game.player.x > before.x + 0.5);
+        let after_dash_start = game.player;
+        game.update(1.0 / 120.0, 80, 24, &input);
+        assert!(game.player.x > after_dash_start.x);
+        assert!(game.dash_cooldown > 1.0);
     }
 
     #[test]
