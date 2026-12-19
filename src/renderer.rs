@@ -66,13 +66,24 @@ impl Renderer {
                 Color::Rgb { r: 255, g: 210, b: 100 },
             );
         }
+        for bullet in &game.enemy_projectiles {
+            self.set(
+                bullet.position.x.round() as i32,
+                bullet.position.y.round() as i32,
+                Color::Rgb { r: 255, g: 65, b: 75 },
+            );
+        }
         for enemy in &game.enemies {
             let x = enemy.position.x.round() as i32;
             let y = enemy.position.y.round() as i32;
-            let color = match enemy.kind {
-                EnemyKind::Grunt => Color::Rgb { r: 255, g: 75, b: 95 },
-                EnemyKind::Runner => Color::Rgb { r: 255, g: 190, b: 65 },
-                EnemyKind::Heavy => Color::Rgb { r: 185, g: 100, b: 255 },
+            let color = if enemy.attack_windup > 0.0 {
+                Color::Rgb { r: 255, g: 245, b: 120 }
+            } else {
+                match enemy.kind {
+                    EnemyKind::Grunt => Color::Rgb { r: 255, g: 75, b: 95 },
+                    EnemyKind::Runner => Color::Rgb { r: 255, g: 190, b: 65 },
+                    EnemyKind::Heavy => Color::Rgb { r: 185, g: 100, b: 255 },
+                }
             };
             self.set(x, y, color);
             self.set(x - 1, y, color);

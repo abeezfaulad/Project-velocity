@@ -77,6 +77,8 @@ pub struct Enemy {
     pub position: Vec2,
     pub health: u8,
     pub kind: EnemyKind,
+    pub attack_windup: f32,
+    attack_cooldown: f32,
 }
 
 pub struct Game {
@@ -84,6 +86,7 @@ pub struct Game {
     previous_player: Vec2,
     pub aim: Vec2,
     pub projectiles: Vec<Projectile>,
+    pub enemy_projectiles: Vec<Projectile>,
     pub enemies: Vec<Enemy>,
     pub health: u8,
     pub alive: bool,
@@ -115,6 +118,7 @@ impl Game {
             previous_player: player,
             aim: Vec2::X,
             projectiles: Vec::new(),
+            enemy_projectiles: Vec::new(),
             enemies: Vec::new(),
             health: PLAYER_MAX_HEALTH,
             alive: true,
@@ -272,15 +276,75 @@ impl Game {
                 4 | 5 => EnemyKind::Runner,
                 _ => EnemyKind::Heavy,
             };
-            self.enemies.push(Enemy { position, health: kind.health(), kind });
+            self.enemies.push(Enemy {
+                position,
+                health: kind.health(),
+                kind,
+                attack_windup: 0.0,
+                attack_cooldown: 1.5,
+            });
             self.spawn_count += 1;
             self.spawn_timer = (2.8 - self.wave as f32 * 0.16).clamp(0.55, 2.8);
         }
 
         for enemy in &mut self.enemies {
+            enemy.attack_cooldown = (enemy.attack_cooldown - dt).max(0.0);
             let to_player = self.player - enemy.position;
-            if to_player.length_squared() > 0.01 {
+            let distance_squared = to_player.length_squared();
+
+            if enemy.kind == EnemyKind::Heavy && self.alive {
+                if enemy.attack_windup <= 0.0
+                    && enemy.attack_cooldown <= 0.0
+                    && distance_squared <= 24.0 * 24.0
+                {
+                    enemy.attack_windup = 0.55;
+                }
+                if enemy.attack_windup > 0.0 {
+                    enemy.attack_windup = (enemy.attack_windup - dt).max(0.0);
+                    if enemy.attack_windup <= 0.0 && distance_squared > 0.01 {
+                        let direction = to_player.normalize();
+                        self.enemy_projectiles.push(Projectile {
+                            position: enemy.position + direction * 1.5,
+                            velocity: direction * 34.0,
+                            lifetime: 1.8,
+                            damage: 12,
+                        });
+                        enemy.attack_cooldown = 2.6;
+                    }
+                }
+            }
+
+            if distance_squared > 0.01 {
                 enemy.position += to_player.normalize() * enemy.kind.speed() * dt;
+            }
+        }
+
+        let mut incoming_damage = 0_u8;
+        let player_position = self.player;
+        let player_alive = self.alive;
+        self.enemy_projectiles.retain_mut(|projectile| {
+            projectile.position += projectile.velocity * dt;
+            projectile.lifetime -= dt;
+            if projectile.lifetime <= 0.0
+                || projectile.position.x < 0.0
+                || projectile.position.x >= f32::from(width)
+                || projectile.position.y < 0.0
+                || projectile.position.y >= f32::from(height) * 2.0
+            {
+                return false;
+            }
+            if player_alive && projectile.position.distance_squared(player_position) <= 1.2 * 1.2 {
+                incoming_damage = incoming_damage.max(projectile.damage);
+                false
+            } else {
+                true
+            }
+        });
+        if incoming_damage > 0 && self.damage_cooldown <= 0.0 && self.dash_timer <= 0.0 {
+            self.health = self.health.saturating_sub(incoming_damage);
+            self.damage_cooldown = PLAYER_DAMAGE_COOLDOWN;
+            if self.health == 0 {
+                self.alive = false;
             }
         }
 
@@ -375,7 +439,7 @@ mod tests {
         let mut game = Game::new(80, 24);
         let input = InputState::default();
         let target = game.player + Vec2::X * 3.0;
-        game.enemies.push(Enemy { position: target, health: 1, kind: EnemyKind::Grunt });
+        game.enemies.push(Enemy { position: target, health: 1, kind: EnemyKind::Grunt, attack_windup: 0.0, attack_cooldown: 0.0 });
         game.projectiles.push(Projectile {
             position: target,
             velocity: Vec2::ZERO,
@@ -391,7 +455,7 @@ mod tests {
     fn enemy_contact_damage_obeys_invulnerability_window() {
         let mut game = Game::new(80, 24);
         let input = InputState::default();
-        game.enemies.push(Enemy { position: game.player, health: 10, kind: EnemyKind::Grunt });
+        game.enemies.push(Enemy { position: game.player, health: 10, kind: EnemyKind::Grunt, attack_windup: 0.0, attack_cooldown: 0.0 });
         game.update(1.0 / 120.0, 80, 24, &input);
         assert_eq!(game.health, 80);
         for _ in 0..30 { game.update(1.0 / 120.0, 80, 24, &input); }
@@ -406,7 +470,7 @@ mod tests {
         input.handle(crossterm::event::Event::Key(crossterm::event::KeyEvent::new(
             crossterm::event::KeyCode::Char('d'), crossterm::event::KeyModifiers::NONE)));
         game.health = 20;
-        game.enemies.push(Enemy { position: game.player, health: 10, kind: EnemyKind::Grunt });
+        game.enemies.push(Enemy { position: game.player, health: 10, kind: EnemyKind::Grunt, attack_windup: 0.0, attack_cooldown: 0.0 });
         game.update(1.0 / 120.0, 80, 24, &input);
         assert!(!game.alive);
         assert_eq!(game.health, 0);
@@ -479,7 +543,7 @@ mod tests {
         let mut game = Game::new(80, 24);
         let mut input = InputState::default();
         input.dash_requested = true;
-        game.enemies.push(Enemy { position: game.player, health: 10, kind: EnemyKind::Grunt });
+        game.enemies.push(Enemy { position: game.player, health: 10, kind: EnemyKind::Grunt, attack_windup: 0.0, attack_cooldown: 0.0 });
         game.update(1.0 / 120.0, 80, 24, &input);
         assert_eq!(game.health, 100);
     }
@@ -528,6 +592,8 @@ mod tests {
                 position: Vec2::new(1.0, 1.0),
                 health: 2,
                 kind: EnemyKind::Grunt,
+                attack_windup: 0.0,
+                attack_cooldown: 0.0,
             };
             MAX_ENEMIES
         ];
@@ -540,6 +606,45 @@ mod tests {
         assert_eq!(EnemyKind::Runner.contact_damage(), 12);
         assert_eq!(EnemyKind::Grunt.contact_damage(), 20);
         assert_eq!(EnemyKind::Heavy.contact_damage(), 30);
+    }
+
+    #[test]
+    fn heavy_enemy_telegraphs_before_launching_a_ranged_attack() {
+        let mut game = Game::new(80, 24);
+        let input = InputState::default();
+        game.enemies.push(Enemy {
+            position: game.player + Vec2::X * 12.0,
+            health: EnemyKind::Heavy.health(),
+            kind: EnemyKind::Heavy,
+            attack_windup: 0.0,
+            attack_cooldown: 0.0,
+        });
+
+        game.update(0.1, 80, 24, &input);
+        assert!(game.enemy_projectiles.is_empty());
+        assert!(game.enemies[0].attack_windup > 0.0);
+
+        for _ in 0..6 {
+            game.update(0.1, 80, 24, &input);
+        }
+        assert!(!game.enemy_projectiles.is_empty());
+        assert!(game.enemies[0].attack_cooldown > 2.0);
+    }
+
+    #[test]
+    fn enemy_projectile_damages_player_and_is_consumed() {
+        let mut game = Game::new(80, 24);
+        game.enemy_projectiles.push(Projectile {
+            position: game.player,
+            velocity: Vec2::ZERO,
+            lifetime: 1.0,
+            damage: 12,
+        });
+
+        game.update(1.0 / 120.0, 80, 24, &InputState::default());
+
+        assert_eq!(game.health, 88);
+        assert!(game.enemy_projectiles.is_empty());
     }
 
     #[test]
