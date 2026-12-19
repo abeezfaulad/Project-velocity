@@ -103,6 +103,15 @@ mod tests {
     }
 
     #[test]
+    fn number_keys_select_boss_upgrade_choices() {
+        let mut input = InputState::default();
+        input.handle(Event::Key(KeyEvent::new(KeyCode::Char('2'), KeyModifiers::NONE)));
+        assert_eq!(input.upgrade_choice, Some(2));
+        input.clear_commands();
+        assert_eq!(input.upgrade_choice, None);
+    }
+
+    #[test]
     fn wheel_switches_weapon_direction() {
         let mut input = InputState::default();
         input.handle(Event::Mouse(MouseEvent {

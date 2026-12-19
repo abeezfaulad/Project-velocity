@@ -1116,6 +1116,20 @@ mod tests {
     }
 
     #[test]
+    fn fire_rate_upgrade_is_permanent_and_has_a_lower_bound() {
+        let mut game = Game::new(80, 24);
+        game.upgrade_pending = true;
+        let mut choice = InputState::default();
+        choice.upgrade_choice = Some(2);
+        for _ in 0..8 {
+            game.upgrade_pending = true;
+            game.update(1.0 / 120.0, 80, 24, &choice);
+        }
+        assert_eq!(game.fire_rate_scale, 0.65);
+        assert!(!game.upgrade_pending);
+    }
+
+    #[test]
     fn vitality_upgrade_increases_the_health_cap_and_restores_health() {
         let mut game = Game::new(80, 24);
         game.health = 80;
