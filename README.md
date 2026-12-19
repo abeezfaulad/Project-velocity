@@ -11,6 +11,7 @@ A real-time, mouse-aimed terminal shooter built in Rust. Project Velocity uses c
 - Player health, enemy contact damage, temporary damage immunity and death state.
 - Three weapons: sidearm, rapid-fire rifle and spread shotgun, each with its own magazine and reserve pool.
 - Timed reloads, automatic empty-magazine reload, weapon switching and directional dash with cooldown.
+- Three enemy archetypes (grunt, runner and heavy) with different speed/health profiles, plus timed wave progression and escalating spawn pressure.
 - 120 Hz fixed-step simulation target and 60 FPS presentation target.
 - Interpolated player rendering and a changed-cell terminal output cache.
 - FPS/frame-time HUD and terminal resize handling.
