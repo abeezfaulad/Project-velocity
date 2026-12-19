@@ -7,6 +7,9 @@ pub struct InputState {
     keys: HashSet<KeyCode>,
     pub mouse_cell: (u16, u16),
     pub firing: bool,
+    pub reload_requested: bool,
+    pub dash_requested: bool,
+    pub weapon_delta: i8,
 }
 
 impl InputState {
@@ -17,7 +20,18 @@ impl InputState {
                     return false;
                 }
                 match key.kind {
-                    KeyEventKind::Press | KeyEventKind::Repeat => { self.keys.insert(key.code); }
+                    KeyEventKind::Press | KeyEventKind::Repeat => {
+                        self.keys.insert(key.code);
+                        if key.kind == KeyEventKind::Press {
+                            match key.code {
+                                KeyCode::Char('r') | KeyCode::Char('R') => self.reload_requested = true,
+                                KeyCode::Char(' ') => self.dash_requested = true,
+                                KeyCode::Char('q') | KeyCode::Char('Q') => self.weapon_delta -= 1,
+                                KeyCode::Char('e') | KeyCode::Char('E') => self.weapon_delta += 1,
+                                _ => {}
+                            }
+                        }
+                    }
                     KeyEventKind::Release => { self.keys.remove(&key.code); }
                 }
             }
@@ -26,6 +40,8 @@ impl InputState {
                 match mouse.kind {
                     MouseEventKind::Down(MouseButton::Left) => self.firing = true,
                     MouseEventKind::Up(MouseButton::Left) => self.firing = false,
+                    MouseEventKind::ScrollUp => self.weapon_delta += 1,
+                    MouseEventKind::ScrollDown => self.weapon_delta -= 1,
                     _ => {}
                 }
             }
@@ -47,7 +63,7 @@ impl InputState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crossterm::event::{KeyEvent, KeyModifiers};
+    use crossterm::event::{KeyEvent, KeyModifiers, MouseEvent};
 
     #[test]
     fn movement_keys_are_normalized_by_the_game_not_input() {
@@ -61,5 +77,26 @@ mod tests {
     fn escape_requests_exit() {
         let mut input = InputState::default();
         assert!(!input.handle(Event::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE))));
+    }
+
+    #[test]
+    fn reload_and_dash_are_one_shot_commands() {
+        let mut input = InputState::default();
+        input.handle(Event::Key(KeyEvent::new(KeyCode::Char('r'), KeyModifiers::NONE)));
+        input.handle(Event::Key(KeyEvent::new(KeyCode::Char(' '), KeyModifiers::NONE)));
+        assert!(input.reload_requested);
+        assert!(input.dash_requested);
+    }
+
+    #[test]
+    fn wheel_switches_weapon_direction() {
+        let mut input = InputState::default();
+        input.handle(Event::Mouse(MouseEvent {
+            kind: MouseEventKind::ScrollUp,
+            column: 4,
+            row: 5,
+            modifiers: KeyModifiers::NONE,
+        }));
+        assert_eq!(input.weapon_delta, 1);
     }
 }
