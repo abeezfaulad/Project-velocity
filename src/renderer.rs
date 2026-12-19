@@ -96,8 +96,8 @@ impl Renderer {
         if self.height > 0 {
             queue!(out, MoveTo(0, self.height - 1), SetForegroundColor(Color::White),
                 SetBackgroundColor(Color::Black),
-                Print(format!(" VELOCITY | {:.0} FPS | {:.2} ms | SCORE {} | WASD move | mouse aim | LMB fire | ESC quit ",
-                    fps, frame_ms, game.score)))?;
+                Print(format!(" VELOCITY | HP {}/100 | {} | {:.0} FPS | {:.2} ms | SCORE {} | WASD move | mouse aim | LMB fire | ESC quit ",
+                    game.health, if game.alive { "ALIVE" } else { "DOWN" }, fps, frame_ms, game.score)))?;
         }
         queue!(out, SetForegroundColor(Color::Reset), SetBackgroundColor(Color::Reset))?;
         out.flush()
