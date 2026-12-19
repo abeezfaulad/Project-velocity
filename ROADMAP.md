@@ -50,7 +50,7 @@ Project Velocity is a real-time terminal-native shooter. The target experience i
 ## Phase 2 — Enemy AI and wave director
 
 - [x] Add grunt, runner and heavy archetypes with distinct data-driven movement, health and contact damage.
-- [ ] Add ranged/telegraphed attack patterns and separate enemy decision logic from collision resolution.
+- [x] Add a telegraphed heavy-enemy ranged attack, hostile projectile collision and deterministic tests.\n- [ ] Expand attack variety with additional ranged archetypes and separate enemy decision logic from collision resolution.
 - [ ] Expand the initial timed wave director with spawn budgets, inter-wave pacing and a measured difficulty curve.
 - [ ] Add elite modifiers and a boss encounter with telegraphed attacks.
 - [x] Add deterministic tests for enemy profiles, wave progression and the 48-enemy simulation cap.
