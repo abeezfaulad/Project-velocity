@@ -18,10 +18,11 @@ jobs:
         env:
           GH_REPOSITORY: ${{ github.repository }}
           GH_HEAD_REF: ${{ github.head_ref }}
+          GH_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GH_REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          ref="${GH_HEAD_REF:-$GH_REF_NAME}"
+          ref="${GH_HEAD_SHA:-${GH_HEAD_REF:-$GH_REF_NAME}}"
           curl --fail --location --retry 3 \
             "https://api.github.com/repos/${GH_REPOSITORY}/tarball/${ref}" \
             --output source.tar.gz
