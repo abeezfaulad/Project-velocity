@@ -9,6 +9,7 @@ pub struct InputState {
     pub firing: bool,
     pub reload_requested: bool,
     pub dash_requested: bool,
+    pub restart_requested: bool,
     pub weapon_delta: i8,
 }
 
@@ -26,6 +27,7 @@ impl InputState {
                             match key.code {
                                 KeyCode::Char('r') | KeyCode::Char('R') => self.reload_requested = true,
                                 KeyCode::Char(' ') => self.dash_requested = true,
+                                KeyCode::Enter => self.restart_requested = true,
                                 KeyCode::Char('q') | KeyCode::Char('Q') => self.weapon_delta -= 1,
                                 KeyCode::Char('e') | KeyCode::Char('E') => self.weapon_delta += 1,
                                 _ => {}
@@ -53,6 +55,7 @@ impl InputState {
     pub fn clear_commands(&mut self) {
         self.reload_requested = false;
         self.dash_requested = false;
+        self.restart_requested = false;
         self.weapon_delta = 0;
     }
 
