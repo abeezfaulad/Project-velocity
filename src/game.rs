@@ -43,6 +43,20 @@ pub struct Projectile {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ParticleKind {
+    Muzzle,
+    Death,
+}
+
+#[derive(Clone, Copy)]
+pub struct Particle {
+    pub position: Vec2,
+    pub velocity: Vec2,
+    pub lifetime: f32,
+    pub kind: ParticleKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EnemyKind {
     Grunt,
     Runner,
@@ -154,6 +168,8 @@ pub struct Game {
     pub aim: Vec2,
     pub projectiles: Vec<Projectile>,
     pub enemy_projectiles: Vec<Projectile>,
+    pub particles: Vec<Particle>,
+    pub muzzle_flash_timer: f32,
     pub enemies: Vec<Enemy>,
     pub obstacles: Vec<Obstacle>,
     pub arena_seed: u64,
@@ -202,6 +218,8 @@ impl Game {
             aim: Vec2::X,
             projectiles: Vec::new(),
             enemy_projectiles: Vec::new(),
+            particles: Vec::new(),
+            muzzle_flash_timer: 0.0,
             enemies: Vec::new(),
             obstacles: generate_obstacles(width, height, seed),
             arena_seed: seed,
@@ -255,6 +273,12 @@ impl Game {
         self.elapsed += dt;
         self.damage_cooldown = (self.damage_cooldown - dt).max(0.0);
         self.damage_flash = (self.damage_flash - dt).max(0.0);
+        self.muzzle_flash_timer = (self.muzzle_flash_timer - dt).max(0.0);
+        self.particles.retain_mut(|particle| {
+            particle.position += particle.velocity * dt;
+            particle.lifetime -= dt;
+            particle.lifetime > 0.0
+        });
         self.fire_cooldown = (self.fire_cooldown - dt).max(0.0);
         self.dash_cooldown = (self.dash_cooldown - dt).max(0.0);
         self.spawn_timer -= dt;
@@ -340,6 +364,15 @@ impl Game {
                         });
                     }
                     self.ammo[self.current_weapon] -= 1;
+                    self.muzzle_flash_timer = 0.06;
+                    if self.particles.len() < 128 {
+                        self.particles.push(Particle {
+                            position: self.player + self.aim * 2.0,
+                            velocity: self.aim * 7.0,
+                            lifetime: 0.09,
+                            kind: ParticleKind::Muzzle,
+                        });
+                    }
                     self.fire_cooldown = (spec.fire_interval * self.fire_rate_scale).max(0.04);
                     if self.ammo[self.current_weapon] == 0 && self.reserve[self.current_weapon] > 0 {
                         self.begin_reload();
@@ -525,6 +558,21 @@ impl Game {
             self.upgrade_pending = true;
         }
         for position in defeated_positions {
+            if self.particles.len() < 128 {
+                for shard in 0..5 {
+                    if self.particles.len() >= 128 {
+                        break;
+                    }
+                    let angle = f32::from(shard) * std::f32::consts::TAU / 5.0;
+                    let direction = Vec2::from_angle(angle);
+                    self.particles.push(Particle {
+                        position,
+                        velocity: direction * 5.0,
+                        lifetime: 0.16,
+                        kind: ParticleKind::Death,
+                    });
+                }
+            }
             if self.kills.is_multiple_of(3) && self.pickups.len() < MAX_PICKUPS {
                 let kind = if self.health < PLAYER_MAX_HEALTH && self.kills.is_multiple_of(2) {
                     PickupKind::Health
@@ -1007,6 +1055,43 @@ mod tests {
             game.update(0.1, 80, 24, &InputState::default());
         }
         assert_eq!(game.enemy_projectiles.len(), 5);
+    }
+
+    #[test]
+    fn firing_creates_a_short_lived_muzzle_particle() {
+        let mut game = Game::new(80, 24);
+        let mut input = InputState::default();
+        input.firing = true;
+        game.update(1.0 / 120.0, 80, 24, &input);
+        assert_eq!(game.particles.len(), 1);
+        assert!(game.muzzle_flash_timer > 0.0);
+        for _ in 0..12 {
+            game.update(1.0 / 120.0, 80, 24, &InputState::default());
+        }
+        assert!(game.particles.is_empty());
+    }
+
+    #[test]
+    fn enemy_death_emits_bounded_impact_particles() {
+        let mut game = Game::new(80, 24);
+        let target = game.player + Vec2::X * 3.0;
+        game.enemies.push(Enemy {
+            position: target,
+            health: 1,
+            kind: EnemyKind::Grunt,
+            attack_windup: 0.0,
+            hit_flash: 0.0,
+            attack_cooldown: 0.0,
+        });
+        game.projectiles.push(Projectile {
+            position: target,
+            velocity: Vec2::ZERO,
+            lifetime: 1.0,
+            damage: 1,
+        });
+        game.update(1.0 / 120.0, 80, 24, &InputState::default());
+        assert_eq!(game.particles.len(), 5);
+        assert!(game.particles.iter().all(|particle| particle.kind == ParticleKind::Death));
     }
 
     #[test]

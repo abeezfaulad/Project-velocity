@@ -77,7 +77,8 @@ Project Velocity is a real-time terminal-native shooter. The target experience i
 
 ## Phase 4 — Game feel and presentation
 
-- [ ] Add muzzle flashes, impact particles, trails and death effects.
+- [x] Add muzzle flashes and bounded muzzle/death particle bursts.
+- [ ] Add projectile trails, impact particles and richer death effects.
 - [ ] Add screen shake and hit-stop only where they preserve input responsiveness.
 - [ ] Improve sprite-like terminal rendering, palette and contrast.
 - [ ] Add optional terminal audio where supported, with a silent fallback.

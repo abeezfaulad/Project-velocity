@@ -6,7 +6,7 @@ use crossterm::{
     style::{Color, Print, SetBackgroundColor, SetForegroundColor},
 };
 
-use crate::game::{EnemyKind, Game, PickupKind, player_color};
+use crate::game::{EnemyKind, Game, ParticleKind, PickupKind, player_color};
 
 #[derive(Clone, Copy, Default)]
 struct Pixel(Option<Color>);
@@ -84,6 +84,17 @@ impl Renderer {
                 Color::Rgb { r: 255, g: 210, b: 100 },
             );
         }
+        for particle in &game.particles {
+            let color = match particle.kind {
+                ParticleKind::Muzzle => Color::Rgb { r: 255, g: 245, b: 160 },
+                ParticleKind::Death => Color::Rgb { r: 255, g: 100, b: 120 },
+            };
+            self.set(
+                particle.position.x.round() as i32,
+                particle.position.y.round() as i32,
+                color,
+            );
+        }
         for bullet in &game.enemy_projectiles {
             self.set(
                 bullet.position.x.round() as i32,
@@ -144,6 +155,13 @@ impl Renderer {
             (player.y + game.aim.y * 4.0).round() as i32,
             Color::Rgb { r: 255, g: 110, b: 120 },
         );
+        if game.muzzle_flash_timer > 0.0 {
+            self.set(
+                (player.x + game.aim.x * 2.0).round() as i32,
+                (player.y + game.aim.y * 2.0).round() as i32,
+                Color::Rgb { r: 255, g: 250, b: 190 },
+            );
+        }
         if game.dash_ready() {
             self.set(px, py + 2, Color::Rgb { r: 80, g: 220, b: 255 });
         }
