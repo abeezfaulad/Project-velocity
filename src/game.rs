@@ -58,6 +58,7 @@ pub struct Game {
     pub reserve: [u16; 3],
     pub reloading: bool,
     reload_timer: f32,
+    reload_weapon: usize,
     dash_cooldown: f32,
     dash_timer: f32,
     dash_direction: Vec2,
@@ -85,6 +86,7 @@ impl Game {
             reserve: [48, 120, 30],
             reloading: false,
             reload_timer: 0.0,
+            reload_weapon: 0,
             dash_cooldown: 0.0,
             dash_timer: 0.0,
             dash_direction: Vec2::X,
@@ -117,11 +119,12 @@ impl Game {
         if self.reloading {
             self.reload_timer -= dt;
             if self.reload_timer <= 0.0 {
-                let spec = WEAPONS[self.current_weapon];
-                let needed = spec.magazine.saturating_sub(self.ammo[self.current_weapon]);
-                let loaded = needed.min(self.reserve[self.current_weapon]);
-                self.ammo[self.current_weapon] += loaded;
-                self.reserve[self.current_weapon] -= loaded;
+                let index = self.reload_weapon;
+                let spec = WEAPONS[index];
+                let needed = spec.magazine.saturating_sub(self.ammo[index]);
+                let loaded = needed.min(self.reserve[index]);
+                self.ammo[index] += loaded;
+                self.reserve[index] -= loaded;
                 self.reloading = false;
                 self.reload_timer = 0.0;
             }
@@ -256,6 +259,7 @@ impl Game {
             && self.reserve[self.current_weapon] > 0
         {
             self.reloading = true;
+            self.reload_weapon = self.current_weapon;
             self.reload_timer = spec.reload_seconds;
         }
     }
