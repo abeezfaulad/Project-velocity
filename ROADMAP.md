@@ -34,8 +34,8 @@ Project Velocity is a real-time terminal-native shooter. The target experience i
 
 ## Phase 1 — Combat foundation
 
-- [ ] Introduce explicit player state: health, alive/dead state, damage cooldown and movement modifiers.
-- [ ] Add enemy contact damage with invulnerability windows and deterministic tests.
+- [x] Introduce explicit player state: health, alive/dead state and damage cooldown.
+- [x] Add enemy contact damage with invulnerability windows and deterministic tests.
 - [ ] Define weapon data and weapon state separately from the game loop.
 - [ ] Implement a starter weapon, ammo, reload timing, fire cadence and weapon switching.
 - [ ] Add dash with cooldown and clear collision/damage interaction rules.
