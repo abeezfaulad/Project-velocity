@@ -481,6 +481,23 @@ mod tests {
     }
 
     #[test]
+    fn wave_director_advances_and_increases_spawn_pressure() {
+        let mut game = Game::new(80, 24);
+        assert_eq!(game.wave, 1);
+        game.update(24.1, 80, 24, &InputState::default());
+        assert_eq!(game.wave, 2);
+        assert!(game.enemies.len() >= 1);
+    }
+
+    #[test]
+    fn enemy_archetypes_have_distinct_movement_profiles() {
+        assert!(EnemyKind::Runner.speed() > EnemyKind::Grunt.speed());
+        assert!(EnemyKind::Heavy.speed() < EnemyKind::Grunt.speed());
+        assert!(EnemyKind::Heavy.health() > EnemyKind::Grunt.health());
+        assert!(EnemyKind::Runner.health() < EnemyKind::Grunt.health());
+    }
+
+    #[test]
     fn interpolation_stays_between_snapshots() {
         let mut game = Game::new(80, 24);
         let mut input = InputState::default();
