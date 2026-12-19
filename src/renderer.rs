@@ -76,6 +76,9 @@ impl Renderer {
         self.set((player.x + game.aim.x * 4.0).round() as i32,
             (player.y + game.aim.y * 4.0).round() as i32,
             Color::Rgb { r: 255, g: 110, b: 120 });
+        if game.dash_cooldown <= 0.0 {
+            self.set(px, py + 2, Color::Rgb { r: 80, g: 220, b: 255 });
+        }
     }
 
     pub fn present(&mut self, out: &mut impl Write, game: &Game, alpha: f32, fps: f32, frame_ms: f32) -> io::Result<()> {
@@ -96,8 +99,13 @@ impl Renderer {
         if self.height > 0 {
             queue!(out, MoveTo(0, self.height - 1), SetForegroundColor(Color::White),
                 SetBackgroundColor(Color::Black),
-                Print(format!(" VELOCITY | HP {}/100 | {} | {:.0} FPS | {:.2} ms | SCORE {} | WASD move | mouse aim | LMB fire | ESC quit ",
-                    game.health, if game.alive { "ALIVE" } else { "DOWN" }, fps, frame_ms, game.score)))?;
+                Print(format!(" VELOCITY | HP {}/100 | {} | {} {}/{} +{} | {} | {:.0} FPS | {:.2} ms | SCORE {} | WASD move | mouse aim/fire | R reload | Q/E or wheel switch | SPACE dash | ESC quit ",
+                    game.health, if game.alive { "ALIVE" } else { "DOWN" }, game.weapon_name(),
+                    game.ammo[game.current_weapon],
+                    [12, 30, 6][game.current_weapon],
+                    game.reserve[game.current_weapon],
+                    if game.reloading { "RELOADING" } else if game.dash_cooldown <= 0.0 { "DASH READY" } else { "DASHING/COOLDOWN" },
+                    fps, frame_ms, game.score)))?;
         }
         queue!(out, SetForegroundColor(Color::Reset), SetBackgroundColor(Color::Reset))?;
         out.flush()
