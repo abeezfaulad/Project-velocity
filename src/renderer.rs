@@ -6,7 +6,7 @@ use crossterm::{
     style::{Color, Print, SetBackgroundColor, SetForegroundColor},
 };
 
-use crate::game::{Game, player_color};
+use crate::game::{EnemyKind, Game, player_color};
 
 #[derive(Clone, Copy)]
 struct Pixel(Option<Color>);
@@ -60,11 +60,18 @@ impl Renderer {
         for enemy in &game.enemies {
             let x = enemy.position.x.round() as i32;
             let y = enemy.position.y.round() as i32;
-            let color = if enemy.health > 1 { Color::Rgb { r: 255, g: 70, b: 90 } }
-                else { Color::Rgb { r: 255, g: 150, b: 80 } };
+            let color = match enemy.kind {
+                EnemyKind::Grunt => Color::Rgb { r: 255, g: 75, b: 95 },
+                EnemyKind::Runner => Color::Rgb { r: 255, g: 190, b: 65 },
+                EnemyKind::Heavy => Color::Rgb { r: 185, g: 100, b: 255 },
+            };
             self.set(x, y, color);
             self.set(x - 1, y, color);
             self.set(x + 1, y, color);
+            if enemy.kind == EnemyKind::Heavy {
+                self.set(x, y - 1, color);
+                self.set(x, y + 1, color);
+            }
         }
         let player = game.interpolated_player(alpha);
         let px = player.x.round() as i32;
@@ -97,8 +104,8 @@ impl Renderer {
             }
         }
         if self.height > 0 {
-            let hud = format!(" HP {}/100 | {} | {} {}/{} +{} | {} | {:.0} FPS | {:.2} ms | SCORE {} | WASD move | mouse aim/fire | R reload | Q/E/wheel switch | SPACE dash | ESC quit ",
-                game.health, if game.alive { "ALIVE" } else { "DOWN" }, game.weapon_name(),
+            let hud = format!(" WAVE {} | HP {}/100 | {} | {} {}/{} +{} | {} | {:.0} FPS | {:.2} ms | SCORE {} | WASD move | mouse aim/fire | R reload | Q/E/wheel switch | SPACE dash | ESC quit ",
+                game.wave, game.health, if game.alive { "ALIVE" } else { "DOWN" }, game.weapon_name(),
                 game.ammo[game.current_weapon],
                 [12, 30, 6][game.current_weapon],
                 game.reserve[game.current_weapon],
