@@ -1,64 +1,38 @@
-# Initial architecture
+# Engine architecture
 
-## Runtime layers
+## Runtime modules
 
-```text
-Terminal backend
-  ├── terminal lifecycle (raw mode, alternate screen, mouse capture)
-  ├── non-blocking event polling
-  └── buffered output
-          |
-Input snapshot
-  ├── held movement keys
-  ├── mouse position/buttons
-  └── edge-triggered actions
-          |
-Game simulation (fixed timestep)
-  ├── world and entity state
-  ├── player movement
-  ├── weapons and projectiles
-  ├── collision and damage
-  └── enemy behavior
-          |
-Render snapshot (interpolated)
-          |
-Software framebuffer
-  ├── world-to-pixel mapping
-  ├── sprites and effects
-  └── HUD composition
-          |
-Half-block terminal encoder
-          |
-Terminal output
-```
+- \`input.rs\`: non-blocking terminal event translation and held-key state.
+- \`game.rs\`: deterministic fixed-step gameplay state, player motion, projectiles, enemy spawning/chase behavior and hit resolution.
+- \`renderer.rs\`: software virtual-pixel framebuffer, half-block encoding and changed-cell output cache.
+- \`main.rs\`: terminal lifecycle, fixed-step accumulator, event pump and render scheduling.
 
-## Timing model
+The simulation uses world coordinates where each terminal cell is two virtual pixels tall. Input stores terminal-cell coordinates; the game converts the pointer to the same virtual-pixel space before calculating aim.
 
-Use a fixed simulation step (initial target: 120 Hz) with an accumulator. Rendering is independently scheduled and adaptive. Interpolate between the previous and current simulation states using the accumulator remainder. Clamp large frame deltas after stalls to avoid a spiral of death.
+## Timing
 
-A 120 Hz simulation is a target, not a hard real-time guarantee. If the machine cannot keep up, expose simulation overruns in diagnostics rather than silently dropping correctness.
+The loop targets a 120 Hz fixed simulation step and 60 FPS presentation. Frame deltas are capped to avoid an unbounded catch-up spiral. Rendering interpolates player position between the previous and current simulation snapshots. These rates are targets, not hard real-time guarantees.
 
-## Coordinate model
+## Rendering
 
-- World coordinates use floating-point values and a consistent world-unit scale.
-- The framebuffer uses integer virtual pixels.
-- A terminal cell represents two vertically stacked virtual pixels with the upper-half block character.
-- Mouse cell coordinates must be converted through the renderer's viewport transform and terminal-cell aspect ratio before deriving world-space aim direction.
-- Keep terminal dimensions, framebuffer dimensions and world dimensions separate.
+The framebuffer stores two independently colored virtual pixels per terminal cell. The renderer maps each pair to the Unicode upper-half block (\`▀\`), with the upper pixel as foreground and lower pixel as background. A previous-cell cache suppresses unchanged scene writes and is invalidated on terminal resize.
 
-## Renderer
+The current renderer still performs a full software scene composition each frame. Further optimization should profile terminal output first, then consider color-run batching and dirty-region tracking. HUD output is currently a separate overlay.
 
-The initial renderer is a software framebuffer encoded into truecolor half-block cells. It should:
-- Maintain a previous frame or cell cache to minimize terminal writes.
-- Group adjacent cells with identical foreground/background colors.
-- Handle resize events and invalidate the cached frame.
-- Avoid emitting escape sequences for unchanged cells.
-- Keep the gameplay canvas separate from HUD/menu composition.
+## Gameplay slice
 
-## Input
+The current slice includes continuous normalized movement, mouse aiming, automatic fire while the left button is held, projectile lifetime and bounds cleanup, periodic enemy spawning, simple enemy pursuit, enemy health and score on defeat.
 
-Input polling must never block the simulation loop. Track held keys/buttons separately from one-shot press/release events. Mouse capture should be enabled only while the game owns the terminal and disabled during cleanup.
+Collision is intentionally simple circle-distance testing in virtual-pixel coordinates. It is a prototype rule, not yet a general broad-phase/narrow-phase collision framework.
 
-## Reliability
+## Reliability boundaries
 
-Terminal state restoration must run on all normal error paths. A panic hook or equivalent guard should restore raw mode, mouse capture and alternate screen when possible. Never assume the terminal has a fixed size or pixel aspect ratio.
+The terminal guard restores raw mode, mouse capture, cursor visibility and alternate-screen state on normal return and Rust unwinding. The main loop polls input without blocking and handles terminal resize events. A hard process kill or terminal crash can still prevent cleanup.
+
+## Next engine work
+
+1. Add deterministic simulation tests for projectile/enemy collisions, spawn behavior and bounds.
+2. Introduce a dedicated world/viewport transform and configurable terminal aspect correction.
+3. Add player health, enemy contact damage, weapons and effects as separate systems.
+4. Add terminal-emulator benchmarks before claiming a sustained frame rate.
+5. Add panic-path and resize integration tests where the platform permits them.
