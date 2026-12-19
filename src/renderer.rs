@@ -213,8 +213,8 @@ impl Renderer {
         }
         if !game.alive && self.width > 0 && self.height > 2 {
             let message = format!(
-                "RUN OVER | WAVE {} | SCORE {} | TIME {:.0}s | ENTER TO RESTART",
-                game.wave, game.score, game.elapsed
+                "RUN OVER | WAVE {} | SCORE {} | TIME {:.0}s | SEED {:X} | ENTER TO RESTART",
+                game.wave, game.score, game.elapsed, game.arena_seed
             );
             let message: String = message.chars().take(usize::from(self.width)).collect();
             let x = self.width.saturating_sub(message.chars().count() as u16) / 2;
