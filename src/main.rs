@@ -34,6 +34,7 @@ impl TerminalGuard {
             Hide,
             Clear(ClearType::All)
         ) {
+            let _ = execute!(out, Show, DisableMouseCapture, LeaveAlternateScreen);
             let _ = terminal::disable_raw_mode();
             return Err(error);
         }
