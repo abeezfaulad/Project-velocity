@@ -29,7 +29,8 @@ Project Velocity is a real-time terminal-native shooter. The target experience i
 - [x] Add deterministic tests for current combat, enemy archetypes, wave progression and the 48-enemy population cap.
 - [x] Invalidate the renderer's changed-cell cache after restart so the game-over overlay cannot remain stale.
 - [ ] Restore a strict committed-source rustfmt check; CI currently formats its downloaded source tree before compiling.
-- [ ] Qualify terminal cleanup on error/early exit and document platform limitations.
+- [x] Restore terminal state on partial initialization failure, normal exit and unwinding; document hard-kill limitations.
+- [ ] Add automated terminal failure/resize integration tests and qualify multiple terminal emulators.
 - [x] Add a repeatable headless benchmark for simulation throughput and buffered renderer work at 80×24, 120×40 and 200×60.
 - [ ] Measure physical terminal frame time and output throughput under small, typical and large terminal sizes.
 
@@ -55,8 +56,8 @@ Project Velocity is a real-time terminal-native shooter. The target experience i
 - [x] Add elite units and a boss encounter once every fifth wave.
 - [x] Add finite per-wave spawn budgets with bounded escalation.
 - [ ] Separate enemy decision logic from collision resolution and add dedicated steering/pathfinding.
-- [ ] Expand the initial timed wave director with spawn budgets, inter-wave pacing and a measured difficulty curve.
-- [ ] Add elite modifiers and a boss encounter with telegraphed attacks.
+- [ ] Add inter-wave pacing and a measured difficulty curve.
+- [ ] Separate elite/boss behavior tuning from the current archetype data table.
 - [x] Add deterministic tests for enemy profiles, wave progression and the 48-enemy simulation cap.
 
 **Exit gate:** a repeatable survival session can progress through multiple waves with bounded entity counts and predictable difficulty.
@@ -69,10 +70,11 @@ Project Velocity is a real-time terminal-native shooter. The target experience i
 - [x] Add deterministic seeded arena generation with reproducible layouts.
 - [ ] Expand the initial arena generator with more layouts and safe-spawn validation.
 - [x] Add a defeat summary with wave reached, score and elapsed survival time.
-- [ ] Add persistent best-run records and a dedicated survival session menu.
+- [x] Add versioned persistent best-run records and a best-score HUD indicator.
+- [ ] Add a dedicated survival session menu.
 - [x] Add a three-mission boss-gated campaign mode with upgrade rewards and a completion state.
 - [ ] Add mission-specific objectives, checkpoints and campaign save/resume.
-- [ ] Add save/settings format with versioning and corruption handling.
+- [ ] Add versioned settings, key rebinding and campaign save/resume.
 
 **Exit gate:** complete playable survival loop and a small campaign slice, with persistence and reproducible world generation.
 
