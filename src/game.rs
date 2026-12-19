@@ -9,6 +9,7 @@ const DASH_DURATION: f32 = 0.13;
 const DASH_COOLDOWN: f32 = 1.15;
 const BULLET_SPEED: f32 = 78.0;
 const ENEMY_SPEED: f32 = 8.0;
+const MAX_ENEMIES: usize = 48;
 const PLAYER_MAX_HEALTH: u8 = 100;
 const PLAYER_DAMAGE_COOLDOWN: f32 = 0.75;
 const ENEMY_CONTACT_RADIUS: f32 = 1.6;
@@ -252,7 +253,11 @@ impl Game {
                 && projectile.position.y < f32::from(height) * 2.0
         });
 
-        if self.spawn_timer <= 0.0 && width > 8 && height > 5 {
+        if self.spawn_timer <= 0.0
+            && self.enemies.len() < MAX_ENEMIES
+            && width > 8
+            && height > 5
+        {
             let side = (self.elapsed as u32) % 4;
             let w = f32::from(width.saturating_sub(2));
             let h = f32::from(height.saturating_sub(3)) * 2.0;
@@ -512,6 +517,22 @@ mod tests {
         assert!(EnemyKind::Heavy.speed() < EnemyKind::Grunt.speed());
         assert!(EnemyKind::Heavy.health() > EnemyKind::Grunt.health());
         assert!(EnemyKind::Runner.health() < EnemyKind::Grunt.health());
+    }
+
+    #[test]
+    fn enemy_population_is_bounded() {
+        let mut game = Game::new(80, 24);
+        game.spawn_timer = 0.0;
+        game.enemies = vec![
+            Enemy {
+                position: Vec2::new(1.0, 1.0),
+                health: 2,
+                kind: EnemyKind::Grunt,
+            };
+            MAX_ENEMIES
+        ];
+        game.update(1.0 / 120.0, 80, 24, &InputState::default());
+        assert_eq!(game.enemies.len(), MAX_ENEMIES);
     }
 
     #[test]
