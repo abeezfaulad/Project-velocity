@@ -8,12 +8,8 @@ use crossterm::{
 
 use crate::game::{EnemyKind, Game, player_color};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 struct Pixel(Option<Color>);
-
-impl Default for Pixel {
-    fn default() -> Self { Self(None) }
-}
 
 pub struct Renderer {
     width: u16,
