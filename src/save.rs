@@ -2,7 +2,7 @@ use std::{
     env,
     fs::{self, File},
     io::{self, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 
 const SAVE_HEADER: &str = "project-velocity-best-run-v1";
@@ -58,8 +58,11 @@ fn save_path() -> io::Result<PathBuf> {
 }
 
 pub fn save_best_run(record: &RunRecord) -> io::Result<()> {
-    let path = save_path()?;
-    if let Ok(contents) = fs::read_to_string(&path)
+    save_best_run_at(&save_path()?, record)
+}
+
+fn save_best_run_at(path: &Path, record: &RunRecord) -> io::Result<()> {
+    if let Ok(contents) = fs::read_to_string(path)
         && let Ok(existing) = RunRecord::decode(&contents)
         && existing.score >= record.score
     {
@@ -97,6 +100,23 @@ mod tests {
             arena_seed: 0x1234_ABCD,
         };
         assert_eq!(RunRecord::decode(&record.encode()).unwrap(), record);
+    }
+
+    #[test]
+    fn save_only_replaces_the_best_scoring_record() {
+        let directory = env::temp_dir().join(format!("project-velocity-save-test-{}", std::process::id()));
+        let path = directory.join("best-run.v1");
+        let _ = fs::remove_dir_all(&directory);
+        let first = RunRecord { score: 100, wave: 2, elapsed_millis: 10_000, arena_seed: 7 };
+        let lower = RunRecord { score: 80, wave: 3, elapsed_millis: 12_000, arena_seed: 8 };
+        let higher = RunRecord { score: 150, wave: 4, elapsed_millis: 15_000, arena_seed: 9 };
+
+        save_best_run_at(&path, &first).unwrap();
+        save_best_run_at(&path, &lower).unwrap();
+        assert_eq!(RunRecord::decode(&fs::read_to_string(&path).unwrap()).unwrap(), first);
+        save_best_run_at(&path, &higher).unwrap();
+        assert_eq!(RunRecord::decode(&fs::read_to_string(&path).unwrap()).unwrap(), higher);
+        fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]
