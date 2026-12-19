@@ -179,6 +179,9 @@ pub struct Game {
     pub damage_bonus: u8,
     pub fire_rate_scale: f32,
     pub upgrade_pending: bool,
+    pub campaign_mode: bool,
+    pub campaign_mission: u8,
+    pub campaign_complete: bool,
     pub damage_flash: f32,
     pub alive: bool,
     pub current_weapon: usize,
@@ -230,6 +233,9 @@ impl Game {
             damage_bonus: 0,
             fire_rate_scale: 1.0,
             upgrade_pending: false,
+            campaign_mode: false,
+            campaign_mission: 1,
+            campaign_complete: false,
             damage_flash: 0.0,
             alive: true,
             current_weapon: 0,
@@ -254,6 +260,12 @@ impl Game {
             score: 0,
             best_score: 0,
         }
+    }
+
+    pub fn new_campaign(width: u16, height: u16) -> Self {
+        let mut game = Self::new(width, height);
+        game.campaign_mode = true;
+        game
     }
 
     pub fn weapon_name(&self) -> &'static str {
@@ -557,7 +569,21 @@ impl Game {
         self.score += defeated * 100;
         self.kills += defeated;
         if defeated_positions_boss {
-            self.upgrade_pending = true;
+            if self.campaign_mode && self.campaign_mission >= 3 {
+                self.campaign_complete = true;
+                self.alive = false;
+                self.health = 0;
+                self.upgrade_pending = false;
+            } else {
+                if self.campaign_mode {
+                    self.campaign_mission += 1;
+                    self.wave = (u32::from(self.campaign_mission) - 1) * 5 + 1;
+                    self.wave_timer = 24.0;
+                    self.wave_spawn_remaining = (4 + self.wave * 2).min(30);
+                    self.spawn_timer = 0.0;
+                }
+                self.upgrade_pending = true;
+            }
         }
         for position in defeated_positions {
             if self.particles.len() < 128 {
@@ -1094,6 +1120,41 @@ mod tests {
         game.update(1.0 / 120.0, 80, 24, &InputState::default());
         assert_eq!(game.particles.len(), 5);
         assert!(game.particles.iter().all(|particle| particle.kind == ParticleKind::Death));
+    }
+
+    #[test]
+    fn campaign_advances_after_each_boss_and_completes_after_mission_three() {
+        let mut game = Game::new_campaign(80, 24);
+        for (mission, boss_wave) in [(2, 5), (3, 10)] {
+            game.wave = boss_wave;
+            game.enemies.push(Enemy {
+                position: game.player + Vec2::X * 3.0,
+                health: 0,
+                kind: EnemyKind::Boss,
+                attack_windup: 0.0,
+                hit_flash: 0.0,
+                attack_cooldown: 0.0,
+            });
+            game.update(1.0 / 120.0, 80, 24, &InputState::default());
+            assert_eq!(game.campaign_mission, mission);
+            assert!(game.upgrade_pending);
+            let mut choice = InputState::default();
+            choice.upgrade_choice = Some(1);
+            game.update(1.0 / 120.0, 80, 24, &choice);
+        }
+        game.wave = 15;
+        game.enemies.push(Enemy {
+            position: game.player + Vec2::X * 3.0,
+            health: 0,
+            kind: EnemyKind::Boss,
+            attack_windup: 0.0,
+            hit_flash: 0.0,
+            attack_cooldown: 0.0,
+        });
+        game.update(1.0 / 120.0, 80, 24, &InputState::default());
+        assert!(game.campaign_complete);
+        assert!(!game.alive);
+        assert!(!game.upgrade_pending);
     }
 
     #[test]

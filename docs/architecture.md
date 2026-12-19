@@ -39,6 +39,10 @@ The terminal guard restores raw mode, mouse capture, cursor visibility and alter
 5. Add terminal-emulator compatibility and physical frame-time measurements before claiming sustained frame rates.
 6. Add panic-path and resize integration tests where the platform permits them.
 
+## Campaign mode
+
+Run `cargo run -- --campaign` to start a three-mission campaign. Bosses at waves 5, 10 and 15 advance the mission sequence. Each intermediate boss offers the same three permanent run upgrades as survival mode; defeating the third boss ends the campaign with a completion screen. Campaign mode is currently selected by a command-line flag and does not yet include unique mission objectives or checkpoint resume.
+
 ## Persistence
 
 The versioned best-run record is stored under `$XDG_STATE_HOME/project-velocity/best-run.v1`, falling back to `$HOME/.local/state/project-velocity/best-run.v1`. The record includes score, wave, elapsed milliseconds and arena seed. The writer only replaces a lower-scoring record and writes through a temporary file before renaming. Invalid or unknown-version records are ignored at startup and can be replaced by a later valid run.

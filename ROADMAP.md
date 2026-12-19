@@ -70,7 +70,8 @@ Project Velocity is a real-time terminal-native shooter. The target experience i
 - [ ] Expand the initial arena generator with more layouts and safe-spawn validation.
 - [x] Add a defeat summary with wave reached, score and elapsed survival time.
 - [ ] Add persistent best-run records and a dedicated survival session menu.
-- [ ] Add campaign mission structure, checkpoints and boss milestones.
+- [x] Add a three-mission boss-gated campaign mode with upgrade rewards and a completion state.
+- [ ] Add mission-specific objectives, checkpoints and campaign save/resume.
 - [ ] Add save/settings format with versioning and corruption handling.
 
 **Exit gate:** complete playable survival loop and a small campaign slice, with persistence and reproducible world generation.

@@ -60,7 +60,12 @@ fn main() -> anyhow::Result<()> {
         .ok()
         .flatten()
         .map_or(0, |record| record.score);
-    let mut game = Game::new(width, height);
+    let campaign_mode = std::env::args().any(|argument| argument == "--campaign");
+    let mut game = if campaign_mode {
+        Game::new_campaign(width, height)
+    } else {
+        Game::new(width, height)
+    };
     game.best_score = best_score;
     let mut run_saved = false;
     let mut input = InputState::default();
@@ -119,7 +124,11 @@ fn main() -> anyhow::Result<()> {
                 run_saved = true;
             }
             if !game.alive && input.restart_requested {
-                game = Game::new(width, height);
+                game = if campaign_mode {
+                    Game::new_campaign(width, height)
+                } else {
+                    Game::new(width, height)
+                };
                 game.best_score = best_score;
                 run_saved = false;
                 renderer.invalidate();

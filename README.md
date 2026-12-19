@@ -17,6 +17,7 @@ A real-time, mouse-aimed terminal shooter built in Rust. Project Velocity uses c
 - A survival run summary on defeat showing wave reached, score, elapsed time and arena seed.
 - Versioned persistent best-run records, with the best score shown in the HUD.
 - Three permanent boss-reward upgrades: weapon damage, fire rate and maximum health.
+- A three-mission boss-gated campaign mode, started with `cargo run -- --campaign`.
 - Short muzzle flashes and bounded particle bursts on firing and enemy defeat.
 - 120 Hz fixed-step simulation target and 60 FPS presentation target.
 - Interpolated player rendering and a changed-cell terminal output cache.
@@ -36,6 +37,7 @@ cargo test
 cargo fmt --all -- --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo run --release --bin velocity-bench
+cargo run -- --campaign
 ```
 
 Controls: WASD/arrows move; mouse aims; hold left mouse to fire; R reloads; Q/E or mouse wheel switches weapons; Space dashes; Escape quits. After defeating a boss, choose upgrade 1 (damage), 2 (fire rate) or 3 (vitality). Press Enter after defeat to restart.

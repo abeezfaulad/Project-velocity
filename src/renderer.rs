@@ -201,7 +201,8 @@ impl Renderer {
         }
         if self.height > 0 {
             let hud = format!(
-                " WAVE {} | HP {}/{} | {} | {} {}/{} +{} | {} | {:.0} FPS | {:.2} ms | SCORE {} BEST {} | WASD move | mouse aim/fire | R reload | Q/E/wheel switch | SPACE dash | ESC quit ",
+                " {} | WAVE {} | HP {}/{} | {} | {} {}/{} +{} | {} | {:.0} FPS | {:.2} ms | SCORE {} BEST {} | WASD move | mouse aim/fire | R reload | Q/E/wheel switch | SPACE dash | ESC quit ",
+                if game.campaign_mode { "CAMPAIGN" } else { "SURVIVAL" },
                 game.wave,
                 game.health,
                 game.max_health,
@@ -231,8 +232,26 @@ impl Renderer {
                 Print(hud)
             )?;
         }
+        if game.campaign_complete && self.width > 0 && self.height > 2 {
+            let message = format!(
+                "CAMPAIGN COMPLETE | WAVE {} | SCORE {} | ENTER TO RESTART",
+                game.wave, game.score
+            );
+            let message: String = message.chars().take(usize::from(self.width)).collect();
+            let x = self.width.saturating_sub(message.chars().count() as u16) / 2;
+            queue!(
+                out,
+                MoveTo(x, self.height / 2),
+                SetForegroundColor(Color::White),
+                SetBackgroundColor(Color::DarkGreen),
+                Print(message)
+            )?;
+        }
         if game.upgrade_pending && self.width > 0 && self.height > 2 {
-            let message = "BOSS DEFEATED | UPGRADE: 1 DAMAGE  2 FIRE RATE  3 VITALITY";
+            let message = format!(
+                "BOSS DEFEATED | MISSION {} | UPGRADE: 1 DAMAGE  2 FIRE RATE  3 VITALITY",
+                game.campaign_mission
+            );
             let message: String = message.chars().take(usize::from(self.width)).collect();
             let x = self.width.saturating_sub(message.chars().count() as u16) / 2;
             queue!(
@@ -243,7 +262,7 @@ impl Renderer {
                 Print(message)
             )?;
         }
-        if !game.alive && self.width > 0 && self.height > 2 {
+        if !game.alive && !game.campaign_complete && self.width > 0 && self.height > 2 {
             let message = format!(
                 "RUN OVER | WAVE {} | SCORE {} | TIME {:.0}s | SEED {:X} | ENTER TO RESTART",
                 game.wave, game.score, game.elapsed, game.arena_seed
