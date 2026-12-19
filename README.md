@@ -17,20 +17,20 @@ A real-time, mouse-aimed terminal shooter built in Rust. Project Velocity uses c
 - FPS/frame-time HUD and terminal resize handling.
 - Terminal state restoration on normal exit and unwinding.
 
-This remains an early engine prototype. Enemy archetypes, wave progression, restart flow, world obstacles, effects, campaign/survival progression and networking are not implemented yet.
+This remains an early engine prototype. Ranged enemy attacks, advanced wave pacing, bosses, arena obstacles, pickups, survival/campaign progression, presentation effects and networking are not implemented yet. Terminal emulator behavior and sustained frame-time performance still require qualification.
 
 ## Build and run
 
 Requires stable Rust.
 
-\`\`\`bash
+```bash
 cargo run
 cargo test
 cargo fmt --all -- --check
 cargo clippy --all-targets --all-features -- -D warnings
-\`\`\`
+```
 
-Controls: WASD/arrows move; mouse aims; hold left mouse to fire; R reloads; Q/E or mouse wheel switches weapons; Space dashes; Escape quits.
+Controls: WASD/arrows move; mouse aims; hold left mouse to fire; R reloads; Q/E or mouse wheel switches weapons; Space dashes; Escape quits. Press Enter after defeat to restart.
 
 ## Engineering principles
 

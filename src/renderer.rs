@@ -22,7 +22,8 @@ impl Renderer {
     pub fn new(width: u16, height: u16) -> Self {
         let count = usize::from(width) * usize::from(height) * 2;
         Self {
-            width, height,
+            width,
+            height,
             pixels: vec![Pixel::default(); count],
             previous_cells: vec![(Color::Reset, Color::Reset); usize::from(width) * usize::from(height)],
         }
@@ -35,23 +36,35 @@ impl Renderer {
         self.previous_cells = vec![(Color::Reset, Color::Reset); usize::from(width) * usize::from(height)];
     }
 
+    /// Force a complete redraw after an overlay or other direct terminal write.
+    pub fn invalidate(&mut self) {
+        self.previous_cells.fill((Color::Reset, Color::Reset));
+    }
+
     fn set(&mut self, x: i32, y: i32, color: Color) {
-        if x < 0 || y < 0 || x >= i32::from(self.width) || y >= i32::from(self.height) * 2 { return; }
+        if x < 0 || y < 0 || x >= i32::from(self.width) || y >= i32::from(self.height) * 2 {
+            return;
+        }
         let index = y as usize * usize::from(self.width) + x as usize;
         self.pixels[index] = Pixel(Some(color));
     }
 
     fn draw_scene(&mut self, game: &Game, alpha: f32) {
         self.pixels.fill(Pixel::default());
-        if self.width == 0 || self.height == 0 { return; }
+        if self.width == 0 || self.height == 0 {
+            return;
+        }
         for i in 0..48_i32 {
             let x = (i * 37 + 11) % i32::from(self.width);
             let y = (i * 19 + 7) % (i32::from(self.height) * 2);
             self.set(x, y, Color::Rgb { r: 30, g: 42, b: 60 });
         }
         for bullet in &game.projectiles {
-            self.set(bullet.position.x.round() as i32, bullet.position.y.round() as i32,
-                Color::Rgb { r: 255, g: 210, b: 100 });
+            self.set(
+                bullet.position.x.round() as i32,
+                bullet.position.y.round() as i32,
+                Color::Rgb { r: 255, g: 210, b: 100 },
+            );
         }
         for enemy in &game.enemies {
             let x = enemy.position.x.round() as i32;
@@ -76,46 +89,88 @@ impl Renderer {
         self.set(px - 1, py, Color::Rgb { r: 40, g: 130, b: 220 });
         self.set(px + 1, py, Color::Rgb { r: 40, g: 130, b: 220 });
         self.set(px, py - 1, Color::Rgb { r: 160, g: 245, b: 255 });
-        self.set((player.x + game.aim.x * 4.0).round() as i32,
+        self.set(
+            (player.x + game.aim.x * 4.0).round() as i32,
             (player.y + game.aim.y * 4.0).round() as i32,
-            Color::Rgb { r: 255, g: 110, b: 120 });
+            Color::Rgb { r: 255, g: 110, b: 120 },
+        );
         if game.dash_ready() {
             self.set(px, py + 2, Color::Rgb { r: 80, g: 220, b: 255 });
         }
     }
 
-    pub fn present(&mut self, out: &mut impl Write, game: &Game, alpha: f32, fps: f32, frame_ms: f32) -> io::Result<()> {
+    pub fn present(
+        &mut self,
+        out: &mut impl Write,
+        game: &Game,
+        alpha: f32,
+        fps: f32,
+        frame_ms: f32,
+    ) -> io::Result<()> {
         self.draw_scene(game, alpha);
         for row in 0..self.height {
             for col in 0..self.width {
-                let upper = self.pixels[(usize::from(row) * 2) * usize::from(self.width) + usize::from(col)].0
+                let upper = self.pixels[(usize::from(row) * 2) * usize::from(self.width)
+                    + usize::from(col)]
+                    .0
                     .unwrap_or(Color::Black);
-                let lower = self.pixels[(usize::from(row) * 2 + 1) * usize::from(self.width) + usize::from(col)].0
+                let lower = self.pixels[(usize::from(row) * 2 + 1) * usize::from(self.width)
+                    + usize::from(col)]
+                    .0
                     .unwrap_or(Color::Black);
                 let index = usize::from(row) * usize::from(self.width) + usize::from(col);
                 if self.previous_cells[index] != (upper, lower) {
-                    queue!(out, MoveTo(col, row), SetForegroundColor(upper), SetBackgroundColor(lower), Print('▀'))?;
+                    queue!(
+                        out,
+                        MoveTo(col, row),
+                        SetForegroundColor(upper),
+                        SetBackgroundColor(lower),
+                        Print('▀')
+                    )?;
                     self.previous_cells[index] = (upper, lower);
                 }
             }
         }
         if self.height > 0 {
-            let hud = format!(" WAVE {} | HP {}/100 | {} | {} {}/{} +{} | {} | {:.0} FPS | {:.2} ms | SCORE {} | WASD move | mouse aim/fire | R reload | Q/E/wheel switch | SPACE dash | ESC quit ",
-                game.wave, game.health, if game.alive { "ALIVE" } else { "DOWN" }, game.weapon_name(),
+            let hud = format!(
+                " WAVE {} | HP {}/100 | {} | {} {}/{} +{} | {} | {:.0} FPS | {:.2} ms | SCORE {} | WASD move | mouse aim/fire | R reload | Q/E/wheel switch | SPACE dash | ESC quit ",
+                game.wave,
+                game.health,
+                if game.alive { "ALIVE" } else { "DOWN" },
+                game.weapon_name(),
                 game.ammo[game.current_weapon],
                 [12, 30, 6][game.current_weapon],
                 game.reserve[game.current_weapon],
-                if game.reloading { "RELOADING" } else if game.dash_ready() { "DASH READY" } else { "DASH COOLDOWN" },
-                fps, frame_ms, game.score);
+                if game.reloading {
+                    "RELOADING"
+                } else if game.dash_ready() {
+                    "DASH READY"
+                } else {
+                    "DASH COOLDOWN"
+                },
+                fps,
+                frame_ms,
+                game.score
+            );
             let hud: String = hud.chars().take(usize::from(self.width)).collect();
-            queue!(out, MoveTo(0, self.height - 1), SetForegroundColor(Color::White),
-                SetBackgroundColor(Color::Black), Print(hud))?;
+            queue!(
+                out,
+                MoveTo(0, self.height - 1),
+                SetForegroundColor(Color::White),
+                SetBackgroundColor(Color::Black),
+                Print(hud)
+            )?;
         }
         if !game.alive && self.width > 0 && self.height > 2 {
             let message = "YOU ARE DOWN - PRESS ENTER TO RESTART";
             let x = self.width.saturating_sub(message.len() as u16) / 2;
-            queue!(out, MoveTo(x, self.height / 2), SetForegroundColor(Color::White),
-                SetBackgroundColor(Color::DarkRed), Print(message))?;
+            queue!(
+                out,
+                MoveTo(x, self.height / 2),
+                SetForegroundColor(Color::White),
+                SetBackgroundColor(Color::DarkRed),
+                Print(message)
+            )?;
         }
         queue!(out, SetForegroundColor(Color::Reset), SetBackgroundColor(Color::Reset))?;
         out.flush()
@@ -140,5 +195,16 @@ mod tests {
         renderer.set(-1, 0, Color::White);
         renderer.set(0, 10, Color::White);
         assert!(renderer.pixels.iter().all(|p| p.0.is_none()));
+    }
+
+    #[test]
+    fn invalidation_marks_every_cell_for_redraw() {
+        let mut renderer = Renderer::new(4, 3);
+        renderer.previous_cells.fill((Color::Black, Color::Black));
+        renderer.invalidate();
+        assert!(renderer
+            .previous_cells
+            .iter()
+            .all(|cell| *cell == (Color::Reset, Color::Reset)));
     }
 }

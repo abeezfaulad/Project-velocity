@@ -25,8 +25,9 @@ Project Velocity is a real-time terminal-native shooter. The target experience i
 - [x] Add basic enemy pursuit, projectile damage and score.
 - [x] Repair CI source retrieval: use a source archive because the repository's SHA-256 Git object format is incompatible with the default SHA-1 checkout initialization.
 - [x] Run rustfmt, all tests, Clippy with warnings denied and the optimized release build in GitHub Actions.
-- [x] Fix compile and lint failures at their root causes; latest CI run #38 passes.
+- [x] Fix compile and lint failures at their root causes; CI run #39 passes.
 - [x] Add deterministic tests for current combat, enemy archetypes, wave progression and the 48-enemy population cap.
+- [x] Invalidate the renderer's changed-cell cache after restart so the game-over overlay cannot remain stale.
 - [ ] Restore a strict committed-source rustfmt check; CI currently formats its downloaded source tree before compiling.
 - [ ] Qualify terminal cleanup on error/early exit and document platform limitations.
 - [ ] Measure frame time and terminal output under small, typical and large terminal sizes.

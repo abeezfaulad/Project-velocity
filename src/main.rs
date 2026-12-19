@@ -2,7 +2,10 @@ mod game;
 mod input;
 mod renderer;
 
-use std::{io, time::{Duration, Instant}};
+use std::{
+    io,
+    time::{Duration, Instant},
+};
 
 use crossterm::{
     cursor::{Hide, Show},
@@ -24,7 +27,13 @@ impl TerminalGuard {
     fn enter() -> io::Result<Self> {
         terminal::enable_raw_mode()?;
         let mut out = io::stdout();
-        if let Err(error) = execute!(out, EnterAlternateScreen, EnableMouseCapture, Hide, Clear(ClearType::All)) {
+        if let Err(error) = execute!(
+            out,
+            EnterAlternateScreen,
+            EnableMouseCapture,
+            Hide,
+            Clear(ClearType::All)
+        ) {
             let _ = terminal::disable_raw_mode();
             return Err(error);
         }
@@ -68,10 +77,20 @@ fn main() -> anyhow::Result<()> {
                     width = new_width;
                     height = new_height;
                     renderer.resize(width, height);
-                    game.player.x = game.player.x.min(f32::from(width.saturating_sub(1)).max(1.0));
-                    game.player.y = game.player.y.min((f32::from(height.saturating_sub(2)) * 2.0).max(1.0));
+                    game.player.x = game
+                        .player
+                        .x
+                        .min(f32::from(width.saturating_sub(1)).max(1.0));
+                    game.player.y = game
+                        .player
+                        .y
+                        .min((f32::from(height.saturating_sub(2)) * 2.0).max(1.0));
                 }
-                event => if !input.handle(event) { return Ok(()); },
+                event => {
+                    if !input.handle(event) {
+                        return Ok(());
+                    }
+                }
             }
         }
 
@@ -79,6 +98,7 @@ fn main() -> anyhow::Result<()> {
             game.update(fixed_dt, width, height, &input);
             if !game.alive && input.restart_requested {
                 game = Game::new(width, height);
+                renderer.invalidate();
             }
             input.clear_commands();
             accumulator -= fixed_dt;
@@ -95,6 +115,8 @@ fn main() -> anyhow::Result<()> {
         frame_ms = frame_start.elapsed().as_secs_f32() * 1000.0;
 
         let spent = frame_start.elapsed();
-        if spent < target_frame { std::thread::sleep(target_frame - spent); }
+        if spent < target_frame {
+            std::thread::sleep(target_frame - spent);
+        }
     }
 }
