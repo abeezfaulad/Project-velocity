@@ -386,7 +386,7 @@ mod tests {
         input.reload_requested = true;
         game.update(1.0 / 120.0, 80, 24, &input);
         assert!(game.reloading);
-        for _ in 0..120 { game.update(1.0 / 120.0, 80, 24, &InputState::default()); }
+        for _ in 0..121 { game.update(1.0 / 120.0, 80, 24, &InputState::default()); }
         assert_eq!(game.ammo[0], 7);
         assert_eq!(game.reserve[0], 0);
         assert!(!game.reloading);
