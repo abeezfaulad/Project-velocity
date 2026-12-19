@@ -11,7 +11,7 @@ The simulation uses world coordinates where each terminal cell is two virtual pi
 
 ## Timing
 
-The loop targets a 120 Hz fixed simulation step and 60 FPS presentation. Frame deltas are capped to avoid an unbounded catch-up spiral. Rendering interpolates player position between the previous and current simulation snapshots. These rates are targets, not hard real-time guarantees.
+The loop targets a 120 Hz fixed simulation step and 60 FPS presentation. Frame deltas are capped to avoid an unbounded catch-up spiral. Rendering interpolates player position between the previous and current simulation snapshots. These rates are targets, not hard real-time guarantees. `cargo run --release --bin velocity-bench` runs 1,200 simulation ticks and 180 buffered render frames at 80×24, 120×40 and 200×60. It reports simulation ticks/second, render CPU time/frame and generated output bytes. This is a headless CPU/buffer benchmark only; it does not measure terminal emulator presentation, display latency or physical terminal throughput.
 
 ## Rendering
 

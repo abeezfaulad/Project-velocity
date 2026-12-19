@@ -30,7 +30,8 @@ Project Velocity is a real-time terminal-native shooter. The target experience i
 - [x] Invalidate the renderer's changed-cell cache after restart so the game-over overlay cannot remain stale.
 - [ ] Restore a strict committed-source rustfmt check; CI currently formats its downloaded source tree before compiling.
 - [ ] Qualify terminal cleanup on error/early exit and document platform limitations.
-- [ ] Measure frame time and terminal output under small, typical and large terminal sizes.
+- [x] Add a repeatable headless benchmark for simulation throughput and buffered renderer work at 80×24, 120×40 and 200×60.
+- [ ] Measure physical terminal frame time and output throughput under small, typical and large terminal sizes.
 
 **Exit gate:** all CI jobs pass; gameplay tests cover current mechanics; no known panic/cleanup defect in ordinary exit paths; benchmark results are recorded without overstating performance.
 
@@ -50,7 +51,10 @@ Project Velocity is a real-time terminal-native shooter. The target experience i
 ## Phase 2 — Enemy AI and wave director
 
 - [x] Add grunt, runner and heavy archetypes with distinct data-driven movement, health and contact damage.
-- [x] Add a telegraphed heavy-enemy ranged attack, hostile projectile collision and deterministic tests.\n- [ ] Expand attack variety with additional ranged archetypes and separate enemy decision logic from collision resolution.
+- [x] Add telegraphed ranged attacks for heavy and shooter archetypes, plus a five-projectile boss fan.
+- [x] Add elite units and a boss encounter once every fifth wave.
+- [x] Add finite per-wave spawn budgets with bounded escalation.
+- [ ] Separate enemy decision logic from collision resolution and add dedicated steering/pathfinding.
 - [ ] Expand the initial timed wave director with spawn budgets, inter-wave pacing and a measured difficulty curve.
 - [ ] Add elite modifiers and a boss encounter with telegraphed attacks.
 - [x] Add deterministic tests for enemy profiles, wave progression and the 48-enemy simulation cap.
