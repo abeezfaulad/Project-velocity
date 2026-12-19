@@ -14,7 +14,8 @@ A real-time, mouse-aimed terminal shooter built in Rust. Project Velocity uses c
 - Six enemy archetypes: grunt, runner, heavy, ranged shooter, elite and a boss on every fifth wave. Attacks have visible windups; bosses fire a five-projectile fan.
 - Deterministic wave spawn budgets, seeded procedural arena layouts with obstacle collision, and health/ammo pickups dropped during combat.
 - A headless performance smoke benchmark for simulation throughput and buffered rendering work.
-- A survival run summary on defeat showing wave reached, score and elapsed time.
+- A survival run summary on defeat showing wave reached, score, elapsed time and arena seed.
+- Versioned persistent best-run records, with the best score shown in the HUD.
 - Three permanent boss-reward upgrades: weapon damage, fire rate and maximum health.
 - Short muzzle flashes and bounded particle bursts on firing and enemy defeat.
 - 120 Hz fixed-step simulation target and 60 FPS presentation target.

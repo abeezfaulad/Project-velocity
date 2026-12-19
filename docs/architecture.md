@@ -36,3 +36,8 @@ The terminal guard restores raw mode, mouse capture, cursor visibility and alter
 3. Continue combat with hit feedback, death/restart flow and a full encounter integration test.
 4. Add terminal-emulator benchmarks before claiming a sustained frame rate.
 5. Add panic-path and resize integration tests where the platform permits them.
+
+
+## Persistence
+
+The versioned best-run record is stored under `$XDG_STATE_HOME/project-velocity/best-run.v1`, falling back to `$HOME/.local/state/project-velocity/best-run.v1`. The record includes score, wave, elapsed milliseconds and arena seed. The writer only replaces a lower-scoring record and writes through a temporary file before renaming. Invalid or unknown-version records are ignored at startup and can be replaced by a later valid run.

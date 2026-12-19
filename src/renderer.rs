@@ -201,7 +201,7 @@ impl Renderer {
         }
         if self.height > 0 {
             let hud = format!(
-                " WAVE {} | HP {}/{} | {} | {} {}/{} +{} | {} | {:.0} FPS | {:.2} ms | SCORE {} | WASD move | mouse aim/fire | R reload | Q/E/wheel switch | SPACE dash | ESC quit ",
+                " WAVE {} | HP {}/{} | {} | {} {}/{} +{} | {} | {:.0} FPS | {:.2} ms | SCORE {} BEST {} | WASD move | mouse aim/fire | R reload | Q/E/wheel switch | SPACE dash | ESC quit ",
                 game.wave,
                 game.health,
                 game.max_health,
@@ -219,7 +219,8 @@ impl Renderer {
                 },
                 fps,
                 frame_ms,
-                game.score
+                game.score,
+                game.best_score
             );
             let hud: String = hud.chars().take(usize::from(self.width)).collect();
             queue!(

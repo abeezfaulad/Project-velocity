@@ -1,6 +1,7 @@
 mod game;
 mod input;
 mod renderer;
+mod save;
 
 use std::{
     io,
@@ -17,6 +18,7 @@ use crossterm::{
 use game::Game;
 use input::InputState;
 use renderer::Renderer;
+use save::{RunRecord, save_best_run};
 
 const TARGET_FPS: u32 = 60;
 const FIXED_HZ: f32 = 120.0;
@@ -54,7 +56,13 @@ fn main() -> anyhow::Result<()> {
     let _terminal = TerminalGuard::enter()?;
     let (mut width, mut height) = terminal::size()?;
     let mut renderer = Renderer::new(width, height);
+    let mut best_score = save::load_best_run()
+        .ok()
+        .flatten()
+        .map_or(0, |record| record.score);
     let mut game = Game::new(width, height);
+    game.best_score = best_score;
+    let mut run_saved = false;
     let mut input = InputState::default();
     let fixed_dt = 1.0 / FIXED_HZ;
     let target_frame = Duration::from_secs_f64(1.0 / f64::from(TARGET_FPS));
@@ -97,8 +105,23 @@ fn main() -> anyhow::Result<()> {
 
         while accumulator >= fixed_dt {
             game.update(fixed_dt, width, height, &input);
+            if !game.alive && !run_saved {
+                let record = RunRecord {
+                    score: game.score,
+                    wave: game.wave,
+                    elapsed_millis: (game.elapsed * 1_000.0).round() as u64,
+                    arena_seed: game.arena_seed,
+                };
+                if save_best_run(&record).is_ok() {
+                    best_score = best_score.max(record.score);
+                    game.best_score = best_score;
+                }
+                run_saved = true;
+            }
             if !game.alive && input.restart_requested {
                 game = Game::new(width, height);
+                game.best_score = best_score;
+                run_saved = false;
                 renderer.invalidate();
             }
             input.clear_commands();

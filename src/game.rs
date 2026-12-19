@@ -201,6 +201,7 @@ pub struct Game {
     pub wave: u32,
     pub elapsed: f32,
     pub score: u32,
+    pub best_score: u32,
 }
 
 impl Game {
@@ -251,6 +252,7 @@ impl Game {
             wave: 1,
             elapsed: 0.0,
             score: 0,
+            best_score: 0,
         }
     }
 
