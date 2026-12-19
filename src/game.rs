@@ -107,12 +107,10 @@ impl Game {
             }
         }
 
-        let mut hit = vec![false; self.enemies.len()];
         self.projectiles.retain(|projectile| {
-            for (index, enemy) in self.enemies.iter_mut().enumerate() {
+            for enemy in &mut self.enemies {
                 if projectile.position.distance_squared(enemy.position) <= 1.8 * 1.8 {
                     enemy.health = enemy.health.saturating_sub(1);
-                    hit[index] = true;
                     return false;
                 }
             }
