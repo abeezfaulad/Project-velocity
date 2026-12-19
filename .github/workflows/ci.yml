@@ -33,10 +33,12 @@ jobs:
           components: rustfmt, clippy
       - name: Cache dependencies
         uses: Swatinem/rust-cache@v2
+      - name: Generate reproducible dependency lockfile
+        run: cargo generate-lockfile
       - name: Apply rustfmt for qualification snapshot
         run: |
           cargo fmt --all
-          tar -czf rustfmt-source.tar.gz src
+          tar -czf rustfmt-source.tar.gz src Cargo.lock
       - name: Upload rustfmt output for source reconciliation
         uses: actions/upload-artifact@v4
         with:
