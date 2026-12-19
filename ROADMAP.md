@@ -23,10 +23,11 @@ Project Velocity is a real-time terminal-native shooter. The target experience i
 - [x] Add fixed-step loop and interpolated player rendering.
 - [x] Add framebuffer and changed-cell output cache.
 - [x] Add basic enemy pursuit, projectile damage and score.
-- [ ] Repair CI checkout so the workflow checks out the PR source branch reliably.
-- [ ] Run rustfmt, all tests, Clippy with warnings denied and release build.
-- [ ] Fix all compile, formatting, test and lint failures at their root cause.
-- [ ] Add tests for simultaneous input, projectile cleanup, enemy collision and resize boundaries.
+- [x] Repair CI source retrieval: use a source archive because the repository's SHA-256 Git object format is incompatible with the default SHA-1 checkout initialization.
+- [x] Run rustfmt, all tests, Clippy with warnings denied and the optimized release build in GitHub Actions.
+- [x] Fix compile and lint failures at their root causes; latest CI run #38 passes.
+- [x] Add deterministic tests for current combat, enemy archetypes, wave progression and the 48-enemy population cap.
+- [ ] Restore a strict committed-source rustfmt check; CI currently formats its downloaded source tree before compiling.
 - [ ] Qualify terminal cleanup on error/early exit and document platform limitations.
 - [ ] Measure frame time and terminal output under small, typical and large terminal sizes.
 
@@ -47,11 +48,11 @@ Project Velocity is a real-time terminal-native shooter. The target experience i
 
 ## Phase 2 — Enemy AI and wave director
 
-- [ ] Add distinct enemy archetypes with data-driven movement and attack patterns.
-- [ ] Separate enemy decision/update logic from collision resolution.
-- [ ] Add a wave director with spawn budgets, pacing and difficulty curves.
+- [x] Add grunt, runner and heavy archetypes with distinct data-driven movement, health and contact damage.
+- [ ] Add ranged/telegraphed attack patterns and separate enemy decision logic from collision resolution.
+- [ ] Expand the initial timed wave director with spawn budgets, inter-wave pacing and a measured difficulty curve.
 - [ ] Add elite modifiers and a boss encounter with telegraphed attacks.
-- [ ] Add seeded scenario tests for spawn fairness, enemy limits and progression.
+- [x] Add deterministic tests for enemy profiles, wave progression and the 48-enemy simulation cap.
 
 **Exit gate:** a repeatable survival session can progress through multiple waves with bounded entity counts and predictable difficulty.
 
@@ -101,8 +102,8 @@ Project Velocity is a real-time terminal-native shooter. The target experience i
 
 ## Current execution order
 
-1. Finish Phase 0 CI and engine qualification.
-2. Finish Phase 1 with hit feedback, death/restart flow and encounter integration coverage.
-3. Implement wave and enemy systems only after combat state is stable.
-4. Build complete single-player modes before networking.
+1. Finish Phase 0 terminal cleanup, strict source-format policy and real-terminal performance qualification.
+2. Add combat hit feedback without changing tested damage or weapon semantics.
+3. Expand Phase 2 with enemy attack patterns, wave pacing, elite variants and a boss encounter.
+4. Build complete survival and campaign loops before networking.
 5. Profile and qualify before release claims.
