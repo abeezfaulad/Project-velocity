@@ -1,0 +1,127 @@
+use std::io::{self, Write};
+
+use crossterm::{
+    cursor::MoveTo,
+    queue,
+    style::{Color, Print, SetBackgroundColor, SetForegroundColor},
+};
+use glam::Vec2;
+
+use crate::game::{Game, player_color};
+
+#[derive(Clone, Copy)]
+struct Pixel(Option<Color>);
+
+impl Default for Pixel {
+    fn default() -> Self { Self(None) }
+}
+
+pub struct Renderer {
+    width: u16,
+    height: u16,
+    pixels: Vec<Pixel>,
+    previous_cells: Vec<(Color, Color)>,
+}
+
+impl Renderer {
+    pub fn new(width: u16, height: u16) -> Self {
+        let count = usize::from(width) * usize::from(height) * 2;
+        Self {
+            width, height,
+            pixels: vec![Pixel::default(); count],
+            previous_cells: vec![(Color::Reset, Color::Reset); usize::from(width) * usize::from(height)],
+        }
+    }
+
+    pub fn resize(&mut self, width: u16, height: u16) {
+        self.width = width;
+        self.height = height;
+        self.pixels = vec![Pixel::default(); usize::from(width) * usize::from(height) * 2];
+        self.previous_cells = vec![(Color::Reset, Color::Reset); usize::from(width) * usize::from(height)];
+    }
+
+    fn set(&mut self, x: i32, y: i32, color: Color) {
+        if x < 0 || y < 0 || x >= i32::from(self.width) || y >= i32::from(self.height) * 2 { return; }
+        let index = y as usize * usize::from(self.width) + x as usize;
+        self.pixels[index] = Pixel(Some(color));
+    }
+
+    fn draw_scene(&mut self, game: &Game, alpha: f32) {
+        self.pixels.fill(Pixel::default());
+        if self.width == 0 || self.height == 0 { return; }
+        for i in 0..48_i32 {
+            let x = (i * 37 + 11) % i32::from(self.width);
+            let y = (i * 19 + 7) % (i32::from(self.height) * 2);
+            self.set(x, y, Color::Rgb { r: 30, g: 42, b: 60 });
+        }
+        for bullet in &game.projectiles {
+            self.set(bullet.position.x.round() as i32, bullet.position.y.round() as i32,
+                Color::Rgb { r: 255, g: 210, b: 100 });
+        }
+        for enemy in &game.enemies {
+            let x = enemy.position.x.round() as i32;
+            let y = enemy.position.y.round() as i32;
+            let color = if enemy.health > 1 { Color::Rgb { r: 255, g: 70, b: 90 } }
+                else { Color::Rgb { r: 255, g: 150, b: 80 } };
+            self.set(x, y, color);
+            self.set(x - 1, y, color);
+            self.set(x + 1, y, color);
+        }
+        let player = game.interpolated_player(alpha);
+        let px = player.x.round() as i32;
+        let py = player.y.round() as i32;
+        self.set(px, py, player_color());
+        self.set(px - 1, py, Color::Rgb { r: 40, g: 130, b: 220 });
+        self.set(px + 1, py, Color::Rgb { r: 40, g: 130, b: 220 });
+        self.set(px, py - 1, Color::Rgb { r: 160, g: 245, b: 255 });
+        self.set((player.x + game.aim.x * 4.0).round() as i32,
+            (player.y + game.aim.y * 4.0).round() as i32,
+            Color::Rgb { r: 255, g: 110, b: 120 });
+    }
+
+    pub fn present(&mut self, out: &mut impl Write, game: &Game, alpha: f32, fps: f32, frame_ms: f32) -> io::Result<()> {
+        self.draw_scene(game, alpha);
+        for row in 0..self.height {
+            for col in 0..self.width {
+                let upper = self.pixels[(usize::from(row) * 2) * usize::from(self.width) + usize::from(col)].0
+                    .unwrap_or(Color::Black);
+                let lower = self.pixels[(usize::from(row) * 2 + 1) * usize::from(self.width) + usize::from(col)].0
+                    .unwrap_or(Color::Black);
+                let index = usize::from(row) * usize::from(self.width) + usize::from(col);
+                if self.previous_cells[index] != (upper, lower) {
+                    queue!(out, MoveTo(col, row), SetForegroundColor(upper), SetBackgroundColor(lower), Print('▀'))?;
+                    self.previous_cells[index] = (upper, lower);
+                }
+            }
+        }
+        if self.height > 0 {
+            queue!(out, MoveTo(0, self.height - 1), SetForegroundColor(Color::White),
+                SetBackgroundColor(Color::Black),
+                Print(format!(" VELOCITY | {:.0} FPS | {:.2} ms | SCORE {} | WASD move | mouse aim | LMB fire | ESC quit ",
+                    fps, frame_ms, game.score)))?;
+        }
+        queue!(out, SetForegroundColor(Color::Reset), SetBackgroundColor(Color::Reset))?;
+        out.flush()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resize_reallocates_frame_and_cell_buffers() {
+        let mut renderer = Renderer::new(80, 24);
+        renderer.resize(100, 30);
+        assert_eq!(renderer.pixels.len(), 100 * 30 * 2);
+        assert_eq!(renderer.previous_cells.len(), 100 * 30);
+    }
+
+    #[test]
+    fn pixel_write_ignores_out_of_bounds_coordinates() {
+        let mut renderer = Renderer::new(10, 5);
+        renderer.set(-1, 0, Color::White);
+        renderer.set(0, 10, Color::White);
+        assert!(renderer.pixels.iter().all(|p| p.0.is_none()));
+    }
+}
