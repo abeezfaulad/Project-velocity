@@ -196,7 +196,6 @@ pub struct Game {
     damage_cooldown: f32,
     fire_cooldown: f32,
     spawn_timer: f32,
-    wave_timer: f32,
     wave_clear_timer: f32,
     spawn_count: u32,
     wave_spawn_remaining: u32,
@@ -251,7 +250,6 @@ impl Game {
             damage_cooldown: 0.0,
             fire_cooldown: 0.0,
             spawn_timer: 1.0,
-            wave_timer: 24.0,
             wave_clear_timer: 0.0,
             spawn_count: 0,
             wave_spawn_remaining: 6,
@@ -572,7 +570,6 @@ impl Game {
                 if self.campaign_mode {
                     self.campaign_mission += 1;
                     self.wave = (u32::from(self.campaign_mission) - 1) * 5 + 1;
-                    self.wave_timer = 24.0;
                     self.wave_clear_timer = 0.0;
                     self.wave_spawn_remaining = (4 + self.wave * 2).min(30);
                     self.spawn_timer = 0.0;
@@ -631,7 +628,6 @@ impl Game {
             self.wave_clear_timer += dt;
             if self.wave_clear_timer >= 2.5 {
                 self.wave += 1;
-                self.wave_timer = 24.0;
                 self.wave_clear_timer = 0.0;
                 self.wave_spawn_remaining = (4 + self.wave * 2).min(30);
                 self.spawn_timer = 0.0;
@@ -734,7 +730,7 @@ mod tests {
         let input = InputState::default();
         game.wave = 5;
         game.wave_spawn_remaining = 0;
-        game.spawn_timer = 100.0;
+        game.spawn_timer = 0.0;
 
         for _ in 0..600 {
             game.update(1.0 / 120.0, 80, 24, &input);
