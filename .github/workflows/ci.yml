@@ -14,11 +14,19 @@ jobs:
     name: Rust checks
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-        with:
-          # Use the source branch for PRs, avoiding unavailable synthetic merge refs.
-          ref: ${{ github.head_ref || github.ref_name }}
+      - name: Download source archive
+        env:
+          GH_REPOSITORY: ${{ github.repository }}
+          GH_HEAD_REF: ${{ github.head_ref }}
+          GH_REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          ref="${GH_HEAD_REF:-$GH_REF_NAME}"
+          curl --fail --location --retry 3 \
+            "https://api.github.com/repos/${GH_REPOSITORY}/tarball/${ref}" \
+            --output source.tar.gz
+          tar --extract --gzip --file source.tar.gz --strip-components=1
+          rm source.tar.gz
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
