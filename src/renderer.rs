@@ -5,7 +5,6 @@ use crossterm::{
     queue,
     style::{Color, Print, SetBackgroundColor, SetForegroundColor},
 };
-use glam::Vec2;
 
 use crate::game::{Game, player_color};
 
