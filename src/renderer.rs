@@ -212,8 +212,12 @@ impl Renderer {
             )?;
         }
         if !game.alive && self.width > 0 && self.height > 2 {
-            let message = "YOU ARE DOWN - PRESS ENTER TO RESTART";
-            let x = self.width.saturating_sub(message.len() as u16) / 2;
+            let message = format!(
+                "RUN OVER | WAVE {} | SCORE {} | TIME {:.0}s | ENTER TO RESTART",
+                game.wave, game.score, game.elapsed
+            );
+            let message: String = message.chars().take(usize::from(self.width)).collect();
+            let x = self.width.saturating_sub(message.chars().count() as u16) / 2;
             queue!(
                 out,
                 MoveTo(x, self.height / 2),

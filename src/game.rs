@@ -854,6 +854,33 @@ mod tests {
     }
 
     #[test]
+    fn player_and_projectiles_are_blocked_by_arena_obstacles() {
+        let mut game = Game::new(80, 24);
+        let obstacle_center = game.player + Vec2::X * 2.0;
+        game.obstacles = vec![Obstacle {
+            center: obstacle_center,
+            half_extents: Vec2::new(1.5, 2.5),
+        }];
+        let mut input = InputState::default();
+        input.handle(crossterm::event::Event::Key(crossterm::event::KeyEvent::new(
+            crossterm::event::KeyCode::Char('d'),
+            crossterm::event::KeyModifiers::NONE,
+        )));
+        let before = game.player;
+        game.update(0.1, 80, 24, &input);
+        assert_eq!(game.player, before);
+
+        game.projectiles.push(Projectile {
+            position: obstacle_center,
+            velocity: Vec2::ZERO,
+            lifetime: 1.0,
+            damage: 1,
+        });
+        game.update(1.0 / 120.0, 80, 24, &InputState::default());
+        assert!(game.projectiles.is_empty());
+    }
+
+    #[test]
     fn seeded_arena_generation_is_reproducible_and_varies_by_seed() {
         let first = Game::new_seeded(100, 35, 12345);
         let repeat = Game::new_seeded(100, 35, 12345);
