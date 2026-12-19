@@ -293,15 +293,19 @@ fn main() -> anyhow::Result<()> {
         accumulator += elapsed.min(0.25);
 
         while event::poll(Duration::ZERO)? {
-            let ev = event::read()?;
-            if let Event::Resize(new_width, new_height) = ev {
-                width = new_width;
-                height = new_height;
-                renderer.resize(width, height);
-                game.player.x = game.player.x.min(f32::from(width.saturating_sub(1)));
-                game.player.y = game.player.y.min(f32::from(height.saturating_sub(2)) * 2.0);
-            } else if !game.handle_event(ev) {
-                return Ok(());
+            match event::read()? {
+                Event::Resize(new_width, new_height) => {
+                    width = new_width;
+                    height = new_height;
+                    renderer.resize(width, height);
+                    game.player.x = game.player.x.min(f32::from(width.saturating_sub(1)));
+                    game.player.y = game.player.y.min(f32::from(height.saturating_sub(2)) * 2.0);
+                }
+                other => {
+                    if !game.handle_event(other) {
+                        return Ok(());
+                    }
+                }
             }
         }
 
