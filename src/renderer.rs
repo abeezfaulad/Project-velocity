@@ -83,7 +83,7 @@ impl Renderer {
         self.set((player.x + game.aim.x * 4.0).round() as i32,
             (player.y + game.aim.y * 4.0).round() as i32,
             Color::Rgb { r: 255, g: 110, b: 120 });
-        if game.dash_cooldown <= 0.0 {
+        if game.dash_ready() {
             self.set(px, py + 2, Color::Rgb { r: 80, g: 220, b: 255 });
         }
     }
@@ -109,7 +109,7 @@ impl Renderer {
                 game.ammo[game.current_weapon],
                 [12, 30, 6][game.current_weapon],
                 game.reserve[game.current_weapon],
-                if game.reloading { "RELOADING" } else if game.dash_cooldown <= 0.0 { "DASH READY" } else { "DASH COOLDOWN" },
+                if game.reloading { "RELOADING" } else if game.dash_ready() { "DASH READY" } else { "DASH COOLDOWN" },
                 fps, frame_ms, game.score);
             let hud: String = hud.chars().take(usize::from(self.width)).collect();
             queue!(out, MoveTo(0, self.height - 1), SetForegroundColor(Color::White),
