@@ -409,6 +409,34 @@ mod tests {
     }
 
     #[test]
+    fn dash_prevents_contact_damage_during_dash_window() {
+        let mut game = Game::new(80, 24);
+        let mut input = InputState::default();
+        input.dash_requested = true;
+        game.enemies.push(Enemy { position: game.player, health: 10 });
+        game.update(1.0 / 120.0, 80, 24, &input);
+        assert_eq!(game.health, 100);
+    }
+
+    #[test]
+    fn switching_weapons_does_not_redirect_an_active_reload() {
+        let mut game = Game::new(80, 24);
+        game.ammo[0] = 1;
+        let mut reload = InputState::default();
+        reload.reload_requested = true;
+        game.update(1.0 / 120.0, 80, 24, &reload);
+        let mut switch = InputState::default();
+        switch.weapon_delta = 1;
+        game.update(1.0 / 120.0, 80, 24, &switch);
+        for _ in 0..120 {
+            game.update(1.0 / 120.0, 80, 24, &InputState::default());
+        }
+        assert_eq!(game.current_weapon, 1);
+        assert_eq!(game.ammo[0], 12);
+        assert_eq!(game.ammo[1], 30);
+    }
+
+    #[test]
     fn interpolation_stays_between_snapshots() {
         let mut game = Game::new(80, 24);
         let mut input = InputState::default();
