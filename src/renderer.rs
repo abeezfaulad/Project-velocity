@@ -76,7 +76,9 @@ impl Renderer {
         for enemy in &game.enemies {
             let x = enemy.position.x.round() as i32;
             let y = enemy.position.y.round() as i32;
-            let color = if enemy.attack_windup > 0.0 {
+            let color = if enemy.hit_flash > 0.0 {
+                Color::White
+            } else if enemy.attack_windup > 0.0 {
                 Color::Rgb { r: 255, g: 245, b: 120 }
             } else {
                 match enemy.kind {
@@ -96,7 +98,15 @@ impl Renderer {
         let player = game.interpolated_player(alpha);
         let px = player.x.round() as i32;
         let py = player.y.round() as i32;
-        self.set(px, py, player_color());
+        self.set(
+            px,
+            py,
+            if game.damage_flash > 0.0 {
+                Color::Rgb { r: 255, g: 70, b: 90 }
+            } else {
+                player_color()
+            },
+        );
         self.set(px - 1, py, Color::Rgb { r: 40, g: 130, b: 220 });
         self.set(px + 1, py, Color::Rgb { r: 40, g: 130, b: 220 });
         self.set(px, py - 1, Color::Rgb { r: 160, g: 245, b: 255 });

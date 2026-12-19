@@ -78,6 +78,7 @@ pub struct Enemy {
     pub health: u8,
     pub kind: EnemyKind,
     pub attack_windup: f32,
+    pub hit_flash: f32,
     attack_cooldown: f32,
 }
 
@@ -89,6 +90,7 @@ pub struct Game {
     pub enemy_projectiles: Vec<Projectile>,
     pub enemies: Vec<Enemy>,
     pub health: u8,
+    pub damage_flash: f32,
     pub alive: bool,
     pub current_weapon: usize,
     pub ammo: [u16; 3],
@@ -121,6 +123,7 @@ impl Game {
             enemy_projectiles: Vec::new(),
             enemies: Vec::new(),
             health: PLAYER_MAX_HEALTH,
+            damage_flash: 0.0,
             alive: true,
             current_weapon: 0,
             ammo: [12, 30, 6],
@@ -154,6 +157,7 @@ impl Game {
         self.previous_player = self.player;
         self.elapsed += dt;
         self.damage_cooldown = (self.damage_cooldown - dt).max(0.0);
+        self.damage_flash = (self.damage_flash - dt).max(0.0);
         self.fire_cooldown = (self.fire_cooldown - dt).max(0.0);
         self.dash_cooldown = (self.dash_cooldown - dt).max(0.0);
         self.spawn_timer -= dt;
@@ -281,6 +285,7 @@ impl Game {
                 health: kind.health(),
                 kind,
                 attack_windup: 0.0,
+                hit_flash: 0.0,
                 attack_cooldown: 1.5,
             });
             self.spawn_count += 1;
@@ -289,6 +294,7 @@ impl Game {
 
         for enemy in &mut self.enemies {
             enemy.attack_cooldown = (enemy.attack_cooldown - dt).max(0.0);
+            enemy.hit_flash = (enemy.hit_flash - dt).max(0.0);
             let to_player = self.player - enemy.position;
             let distance_squared = to_player.length_squared();
 
@@ -343,6 +349,7 @@ impl Game {
         if incoming_damage > 0 && self.damage_cooldown <= 0.0 && self.dash_timer <= 0.0 {
             self.health = self.health.saturating_sub(incoming_damage);
             self.damage_cooldown = PLAYER_DAMAGE_COOLDOWN;
+            self.damage_flash = 0.18;
             if self.health == 0 {
                 self.alive = false;
             }
@@ -352,6 +359,7 @@ impl Game {
             for enemy in &mut self.enemies {
                 if projectile.position.distance_squared(enemy.position) <= 1.8 * 1.8 {
                     enemy.health = enemy.health.saturating_sub(projectile.damage);
+                    enemy.hit_flash = 0.14;
                     return false;
                 }
             }
@@ -375,6 +383,7 @@ impl Game {
             if contact_damage > 0 {
                 self.health = self.health.saturating_sub(contact_damage);
                 self.damage_cooldown = PLAYER_DAMAGE_COOLDOWN;
+                self.damage_flash = 0.18;
                 if self.health == 0 {
                     self.alive = false;
                 }
@@ -439,7 +448,8 @@ mod tests {
         let mut game = Game::new(80, 24);
         let input = InputState::default();
         let target = game.player + Vec2::X * 3.0;
-        game.enemies.push(Enemy { position: target, health: 1, kind: EnemyKind::Grunt, attack_windup: 0.0, attack_cooldown: 0.0 });
+        game.enemies.push(Enemy { position: target, health: 1, kind: EnemyKind::Grunt, attack_windup: 0.0,
+                hit_flash: 0.0, attack_cooldown: 0.0 });
         game.projectiles.push(Projectile {
             position: target,
             velocity: Vec2::ZERO,
@@ -455,7 +465,8 @@ mod tests {
     fn enemy_contact_damage_obeys_invulnerability_window() {
         let mut game = Game::new(80, 24);
         let input = InputState::default();
-        game.enemies.push(Enemy { position: game.player, health: 10, kind: EnemyKind::Grunt, attack_windup: 0.0, attack_cooldown: 0.0 });
+        game.enemies.push(Enemy { position: game.player, health: 10, kind: EnemyKind::Grunt, attack_windup: 0.0,
+                hit_flash: 0.0, attack_cooldown: 0.0 });
         game.update(1.0 / 120.0, 80, 24, &input);
         assert_eq!(game.health, 80);
         for _ in 0..30 { game.update(1.0 / 120.0, 80, 24, &input); }
@@ -470,7 +481,8 @@ mod tests {
         input.handle(crossterm::event::Event::Key(crossterm::event::KeyEvent::new(
             crossterm::event::KeyCode::Char('d'), crossterm::event::KeyModifiers::NONE)));
         game.health = 20;
-        game.enemies.push(Enemy { position: game.player, health: 10, kind: EnemyKind::Grunt, attack_windup: 0.0, attack_cooldown: 0.0 });
+        game.enemies.push(Enemy { position: game.player, health: 10, kind: EnemyKind::Grunt, attack_windup: 0.0,
+                hit_flash: 0.0, attack_cooldown: 0.0 });
         game.update(1.0 / 120.0, 80, 24, &input);
         assert!(!game.alive);
         assert_eq!(game.health, 0);
@@ -543,7 +555,8 @@ mod tests {
         let mut game = Game::new(80, 24);
         let mut input = InputState::default();
         input.dash_requested = true;
-        game.enemies.push(Enemy { position: game.player, health: 10, kind: EnemyKind::Grunt, attack_windup: 0.0, attack_cooldown: 0.0 });
+        game.enemies.push(Enemy { position: game.player, health: 10, kind: EnemyKind::Grunt, attack_windup: 0.0,
+                hit_flash: 0.0, attack_cooldown: 0.0 });
         game.update(1.0 / 120.0, 80, 24, &input);
         assert_eq!(game.health, 100);
     }
@@ -593,6 +606,7 @@ mod tests {
                 health: 2,
                 kind: EnemyKind::Grunt,
                 attack_windup: 0.0,
+                hit_flash: 0.0,
                 attack_cooldown: 0.0,
             };
             MAX_ENEMIES
@@ -609,6 +623,31 @@ mod tests {
     }
 
     #[test]
+    fn surviving_enemy_flashes_after_a_player_projectile_hit() {
+        let mut game = Game::new(80, 24);
+        let target = game.player + Vec2::X * 3.0;
+        game.enemies.push(Enemy {
+            position: target,
+            health: 2,
+            kind: EnemyKind::Grunt,
+            attack_windup: 0.0,
+            hit_flash: 0.0,
+            attack_cooldown: 0.0,
+        });
+        game.projectiles.push(Projectile {
+            position: target,
+            velocity: Vec2::ZERO,
+            lifetime: 1.0,
+            damage: 1,
+        });
+
+        game.update(1.0 / 120.0, 80, 24, &InputState::default());
+
+        assert_eq!(game.enemies.len(), 1);
+        assert!(game.enemies[0].hit_flash > 0.0);
+    }
+
+    #[test]
     fn heavy_enemy_telegraphs_before_launching_a_ranged_attack() {
         let mut game = Game::new(80, 24);
         let input = InputState::default();
@@ -617,6 +656,7 @@ mod tests {
             health: EnemyKind::Heavy.health(),
             kind: EnemyKind::Heavy,
             attack_windup: 0.0,
+                hit_flash: 0.0,
             attack_cooldown: 0.0,
         });
 
@@ -644,6 +684,7 @@ mod tests {
         game.update(1.0 / 120.0, 80, 24, &InputState::default());
 
         assert_eq!(game.health, 88);
+        assert!(game.damage_flash > 0.0);
         assert!(game.enemy_projectiles.is_empty());
     }
 
