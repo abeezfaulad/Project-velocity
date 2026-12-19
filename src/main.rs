@@ -77,6 +77,9 @@ fn main() -> anyhow::Result<()> {
 
         while accumulator >= fixed_dt {
             game.update(fixed_dt, width, height, &input);
+            if !game.alive && input.restart_requested {
+                game = Game::new(width, height);
+            }
             input.clear_commands();
             accumulator -= fixed_dt;
         }
