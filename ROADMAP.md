@@ -59,8 +59,9 @@ Project Velocity is a real-time terminal-native shooter. The target experience i
 
 ## Phase 3 — World systems and single-player modes
 
-- [ ] Add arena bounds, obstacles and collision response.
-- [ ] Add pickups, health/ammo drops and upgrade choices.
+- [x] Add arena obstacles with player, enemy and projectile collision response.
+- [x] Add health and ammunition pickups with bounded restoration and deterministic drop cadence.
+- [ ] Add upgrade choices.
 - [ ] Add procedural arena generation with reproducible seeds.
 - [ ] Add survival mode progression and run summaries.
 - [ ] Add campaign mission structure, checkpoints and boss milestones.

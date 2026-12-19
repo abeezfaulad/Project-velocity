@@ -6,7 +6,7 @@ use crossterm::{
     style::{Color, Print, SetBackgroundColor, SetForegroundColor},
 };
 
-use crate::game::{EnemyKind, Game, player_color};
+use crate::game::{EnemyKind, Game, PickupKind, player_color};
 
 #[derive(Clone, Copy, Default)]
 struct Pixel(Option<Color>);
@@ -59,6 +59,24 @@ impl Renderer {
             let y = (i * 19 + 7) % (i32::from(self.height) * 2);
             self.set(x, y, Color::Rgb { r: 30, g: 42, b: 60 });
         }
+        for obstacle in &game.obstacles {
+            let left = (obstacle.center.x - obstacle.half_extents.x).round() as i32;
+            let right = (obstacle.center.x + obstacle.half_extents.x).round() as i32;
+            let top = (obstacle.center.y - obstacle.half_extents.y).round() as i32;
+            let bottom = (obstacle.center.y + obstacle.half_extents.y).round() as i32;
+            for y in top..=bottom {
+                for x in left..=right {
+                    self.set(x, y, Color::Rgb { r: 72, g: 82, b: 100 });
+                }
+            }
+        }
+        for pickup in &game.pickups {
+            let color = match pickup.kind {
+                PickupKind::Health => Color::Rgb { r: 80, g: 255, b: 130 },
+                PickupKind::Ammo => Color::Rgb { r: 255, g: 210, b: 80 },
+            };
+            self.set(pickup.position.x.round() as i32, pickup.position.y.round() as i32, color);
+        }
         for bullet in &game.projectiles {
             self.set(
                 bullet.position.x.round() as i32,
@@ -85,14 +103,25 @@ impl Renderer {
                     EnemyKind::Grunt => Color::Rgb { r: 255, g: 75, b: 95 },
                     EnemyKind::Runner => Color::Rgb { r: 255, g: 190, b: 65 },
                     EnemyKind::Heavy => Color::Rgb { r: 185, g: 100, b: 255 },
+                    EnemyKind::Shooter => Color::Rgb { r: 80, g: 190, b: 255 },
+                    EnemyKind::Elite => Color::Rgb { r: 255, g: 90, b: 210 },
+                    EnemyKind::Boss => Color::Rgb { r: 255, g: 40, b: 40 },
                 }
             };
             self.set(x, y, color);
             self.set(x - 1, y, color);
             self.set(x + 1, y, color);
-            if enemy.kind == EnemyKind::Heavy {
+            if matches!(enemy.kind, EnemyKind::Heavy | EnemyKind::Shooter | EnemyKind::Elite) {
                 self.set(x, y - 1, color);
                 self.set(x, y + 1, color);
+            }
+            if enemy.kind == EnemyKind::Boss {
+                for dx in -2..=2 {
+                    self.set(x + dx, y - 1, color);
+                    self.set(x + dx, y + 1, color);
+                }
+                self.set(x - 2, y, color);
+                self.set(x + 2, y, color);
             }
         }
         let player = game.interpolated_player(alpha);

@@ -11,14 +11,15 @@ A real-time, mouse-aimed terminal shooter built in Rust. Project Velocity uses c
 - Player health, enemy contact damage, temporary damage immunity and death state.
 - Three weapons: sidearm, rapid-fire rifle and spread shotgun, each with its own magazine and reserve pool.
 - Timed reloads, automatic empty-magazine reload, weapon switching and directional dash with cooldown.
-- Three enemy archetypes (grunt, runner and heavy) with different speed/health profiles, plus timed wave progression and escalating spawn pressure.
+- Six enemy archetypes: grunt, runner, heavy, ranged shooter, elite and a boss on every fifth wave. Attacks have visible windups; bosses fire a five-projectile fan.
+- Deterministic wave spawn budgets, four arena obstacles with collision, and health/ammo pickups dropped during combat.
 - 120 Hz fixed-step simulation target and 60 FPS presentation target.
 - Interpolated player rendering and a changed-cell terminal output cache.
 - FPS/frame-time HUD and terminal resize handling.
 - Brief player/enemy hit flashes for readable damage feedback.
 - Terminal state restoration on normal exit and unwinding.
 
-This remains an early engine prototype. Heavy enemies now use a telegraphed ranged attack with visible hostile projectiles; other ranged archetypes, advanced wave pacing, bosses, arena obstacles, pickups, survival/campaign progression, presentation effects and networking remain open. Terminal emulator behavior and sustained frame-time performance still require qualification.
+This remains an early engine prototype. Heavy enemies now use a telegraphed ranged attack with visible hostile projectiles; advanced survival pacing, campaign progression, presentation effects and networking remain open. Terminal emulator behavior and sustained frame-time performance still require qualification.
 
 ## Build and run
 

@@ -13,6 +13,9 @@ const MAX_ENEMIES: usize = 48;
 const PLAYER_MAX_HEALTH: u8 = 100;
 const PLAYER_DAMAGE_COOLDOWN: f32 = 0.75;
 const ENEMY_CONTACT_RADIUS: f32 = 1.6;
+const PICKUP_RADIUS: f32 = 2.0;
+const MAX_PICKUPS: usize = 16;
+const PLAYER_MAX_RESERVE: [u16; 3] = [96, 240, 60];
 
 #[derive(Clone, Copy)]
 struct WeaponSpec {
@@ -44,6 +47,9 @@ pub enum EnemyKind {
     Grunt,
     Runner,
     Heavy,
+    Shooter,
+    Elite,
+    Boss,
 }
 
 impl EnemyKind {
@@ -52,6 +58,9 @@ impl EnemyKind {
             Self::Grunt => ENEMY_SPEED,
             Self::Runner => 15.0,
             Self::Heavy => 4.5,
+            Self::Shooter => 6.0,
+            Self::Elite => 6.5,
+            Self::Boss => 2.8,
         }
     }
 
@@ -60,6 +69,9 @@ impl EnemyKind {
             Self::Grunt => 2,
             Self::Runner => 1,
             Self::Heavy => 6,
+            Self::Shooter => 3,
+            Self::Elite => 10,
+            Self::Boss => 42,
         }
     }
 
@@ -68,6 +80,9 @@ impl EnemyKind {
             Self::Grunt => 20,
             Self::Runner => 12,
             Self::Heavy => 30,
+            Self::Shooter => 8,
+            Self::Elite => 24,
+            Self::Boss => 36,
         }
     }
 }
@@ -82,6 +97,34 @@ pub struct Enemy {
     attack_cooldown: f32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PickupKind {
+    Health,
+    Ammo,
+}
+
+#[derive(Clone, Copy)]
+pub struct Pickup {
+    pub position: Vec2,
+    pub kind: PickupKind,
+    pub lifetime: f32,
+}
+
+#[derive(Clone, Copy)]
+pub struct Obstacle {
+    pub center: Vec2,
+    pub half_extents: Vec2,
+}
+
+fn overlaps_obstacle(position: Vec2, radius: f32, obstacle: &Obstacle) -> bool {
+    let closest = position.clamp(obstacle.center - obstacle.half_extents, obstacle.center + obstacle.half_extents);
+    position.distance_squared(closest) < radius * radius
+}
+
+fn blocked(position: Vec2, radius: f32, obstacles: &[Obstacle]) -> bool {
+    obstacles.iter().any(|obstacle| overlaps_obstacle(position, radius, obstacle))
+}
+
 pub struct Game {
     pub player: Vec2,
     previous_player: Vec2,
@@ -89,6 +132,8 @@ pub struct Game {
     pub projectiles: Vec<Projectile>,
     pub enemy_projectiles: Vec<Projectile>,
     pub enemies: Vec<Enemy>,
+    pub obstacles: Vec<Obstacle>,
+    pub pickups: Vec<Pickup>,
     pub health: u8,
     pub damage_flash: f32,
     pub alive: bool,
@@ -106,6 +151,9 @@ pub struct Game {
     spawn_timer: f32,
     wave_timer: f32,
     spawn_count: u32,
+    wave_spawn_remaining: u32,
+    boss_spawned_wave: u32,
+    kills: u32,
     pub wave: u32,
     pub elapsed: f32,
     pub score: u32,
@@ -122,6 +170,19 @@ impl Game {
             projectiles: Vec::new(),
             enemy_projectiles: Vec::new(),
             enemies: Vec::new(),
+            obstacles: if width > 36 && height > 14 {
+                let w = f32::from(width);
+                let h = world_height;
+                vec![
+                    Obstacle { center: Vec2::new(w * 0.25, h * 0.30), half_extents: Vec2::new(1.5, 2.5) },
+                    Obstacle { center: Vec2::new(w * 0.75, h * 0.30), half_extents: Vec2::new(1.5, 2.5) },
+                    Obstacle { center: Vec2::new(w * 0.25, h * 0.70), half_extents: Vec2::new(1.5, 2.5) },
+                    Obstacle { center: Vec2::new(w * 0.75, h * 0.70), half_extents: Vec2::new(1.5, 2.5) },
+                ]
+            } else {
+                Vec::new()
+            },
+            pickups: Vec::new(),
             health: PLAYER_MAX_HEALTH,
             damage_flash: 0.0,
             alive: true,
@@ -139,6 +200,9 @@ impl Game {
             spawn_timer: 1.0,
             wave_timer: 24.0,
             spawn_count: 0,
+            wave_spawn_remaining: 6,
+            boss_spawned_wave: 0,
+            kills: 0,
             wave: 1,
             elapsed: 0.0,
             score: 0,
@@ -165,6 +229,7 @@ impl Game {
         if self.wave_timer <= 0.0 {
             self.wave += 1;
             self.wave_timer = 24.0;
+            self.wave_spawn_remaining = (4 + self.wave * 2).min(30);
             self.spawn_timer = 0.0;
         }
 
@@ -211,6 +276,9 @@ impl Game {
             let max_y = f32::from(height.saturating_sub(2)).max(1.0) * 2.0;
             self.player.x = self.player.x.clamp(1.0, max_x);
             self.player.y = self.player.y.clamp(1.0, max_y);
+            if blocked(self.player, 1.0, &self.obstacles) {
+                self.player = self.previous_player;
+            }
 
             let target = Vec2::new(
                 f32::from(input.mouse_cell.0),
@@ -253,18 +321,22 @@ impl Game {
             projectile.position += projectile.velocity * dt;
             projectile.lifetime -= dt;
         }
+        let obstacles = &self.obstacles;
         self.projectiles.retain(|projectile| {
             projectile.lifetime > 0.0
                 && projectile.position.x >= 0.0
                 && projectile.position.x < f32::from(width)
                 && projectile.position.y >= 0.0
                 && projectile.position.y < f32::from(height) * 2.0
+                && !blocked(projectile.position, 0.35, obstacles)
         });
 
+        let boss_due = self.wave % 5 == 0 && self.boss_spawned_wave != self.wave;
         if self.spawn_timer <= 0.0
             && self.enemies.len() < MAX_ENEMIES
             && width > 8
             && height > 5
+            && (boss_due || self.wave_spawn_remaining > 0)
         {
             let side = (self.elapsed as u32) % 4;
             let w = f32::from(width.saturating_sub(2));
@@ -275,10 +347,17 @@ impl Game {
                 2 => Vec2::new(1.0 + (self.elapsed * 9.0).rem_euclid(w.max(1.0)), 1.0),
                 _ => Vec2::new(1.0 + (self.elapsed * 6.0).rem_euclid(w.max(1.0)), h),
             };
-            let kind = match self.spawn_count % 7 {
-                0..=3 => EnemyKind::Grunt,
-                4 | 5 => EnemyKind::Runner,
-                _ => EnemyKind::Heavy,
+            let kind = if boss_due {
+                self.boss_spawned_wave = self.wave;
+                EnemyKind::Boss
+            } else {
+                match self.spawn_count % 10 {
+                    0..=3 => EnemyKind::Grunt,
+                    4 | 5 => EnemyKind::Runner,
+                    6 | 7 => EnemyKind::Heavy,
+                    8 => EnemyKind::Shooter,
+                    _ => EnemyKind::Elite,
+                }
             };
             self.enemies.push(Enemy {
                 position,
@@ -289,7 +368,10 @@ impl Game {
                 attack_cooldown: 1.5,
             });
             self.spawn_count += 1;
-            self.spawn_timer = (2.8 - self.wave as f32 * 0.16).clamp(0.55, 2.8);
+            if !boss_due {
+                self.wave_spawn_remaining = self.wave_spawn_remaining.saturating_sub(1);
+            }
+            self.spawn_timer = if boss_due { 2.0 } else { (2.8 - self.wave as f32 * 0.16).clamp(0.55, 2.8) };
         }
 
         for enemy in &mut self.enemies {
@@ -298,30 +380,51 @@ impl Game {
             let to_player = self.player - enemy.position;
             let distance_squared = to_player.length_squared();
 
-            if enemy.kind == EnemyKind::Heavy && self.alive {
+            if matches!(enemy.kind, EnemyKind::Heavy | EnemyKind::Shooter | EnemyKind::Boss) && self.alive {
+                let range = if enemy.kind == EnemyKind::Boss { 36.0 } else { 24.0 };
+                let windup = if enemy.kind == EnemyKind::Boss { 0.85 } else if enemy.kind == EnemyKind::Shooter { 0.7 } else { 0.55 };
                 if enemy.attack_windup <= 0.0
                     && enemy.attack_cooldown <= 0.0
-                    && distance_squared <= 24.0 * 24.0
+                    && distance_squared <= range * range
                 {
-                    enemy.attack_windup = 0.55;
+                    enemy.attack_windup = windup;
                 }
                 if enemy.attack_windup > 0.0 {
                     enemy.attack_windup = (enemy.attack_windup - dt).max(0.0);
                     if enemy.attack_windup <= 0.0 && distance_squared > 0.01 {
                         let direction = to_player.normalize();
-                        self.enemy_projectiles.push(Projectile {
-                            position: enemy.position + direction * 1.5,
-                            velocity: direction * 34.0,
-                            lifetime: 1.8,
-                            damage: 12,
-                        });
-                        enemy.attack_cooldown = 2.6;
+                        let (count, speed, damage, cooldown) = match enemy.kind {
+                            EnemyKind::Boss => (5_u8, 29.0, 10_u8, 2.8),
+                            EnemyKind::Shooter => (1, 27.0, 8, 2.2),
+                            _ => (1, 34.0, 12, 2.6),
+                        };
+                        for shot in 0..count {
+                            let offset = if count == 1 { 0.0 } else {
+                                (f32::from(shot) / f32::from(count - 1) - 0.5) * 0.72
+                            };
+                            let shot_direction = Vec2::from_angle(offset).rotate(direction);
+                            self.enemy_projectiles.push(Projectile {
+                                position: enemy.position + shot_direction * 1.5,
+                                velocity: shot_direction * speed,
+                                lifetime: 1.8,
+                                damage,
+                            });
+                        }
+                        enemy.attack_cooldown = cooldown;
                     }
                 }
             }
 
             if distance_squared > 0.01 {
-                enemy.position += to_player.normalize() * enemy.kind.speed() * dt;
+                let movement = to_player.normalize() * enemy.kind.speed() * dt;
+                let next_x = enemy.position + Vec2::new(movement.x, 0.0);
+                let next_y = enemy.position + Vec2::new(0.0, movement.y);
+                if !blocked(next_x, 1.0, &self.obstacles) {
+                    enemy.position.x = next_x.x;
+                }
+                if !blocked(next_y, 1.0, &self.obstacles) {
+                    enemy.position.y = next_y.y;
+                }
             }
         }
 
@@ -337,6 +440,9 @@ impl Game {
                 || projectile.position.y < 0.0
                 || projectile.position.y >= f32::from(height) * 2.0
             {
+                return false;
+            }
+            if blocked(projectile.position, 0.35, &self.obstacles) {
                 return false;
             }
             if player_alive && projectile.position.distance_squared(player_position) <= 1.2 * 1.2 {
@@ -365,9 +471,48 @@ impl Game {
             }
             true
         });
-        let before = self.enemies.len();
-        self.enemies.retain(|enemy| enemy.health > 0);
-        self.score += (before - self.enemies.len()) as u32 * 100;
+        let mut defeated_positions = Vec::new();
+        self.enemies.retain(|enemy| {
+            if enemy.health == 0 {
+                defeated_positions.push(enemy.position);
+                false
+            } else {
+                true
+            }
+        });
+        let defeated = defeated_positions.len() as u32;
+        self.score += defeated * 100;
+        self.kills += defeated;
+        for position in defeated_positions {
+            if self.kills.is_multiple_of(3) && self.pickups.len() < MAX_PICKUPS {
+                let kind = if self.health < PLAYER_MAX_HEALTH && self.kills.is_multiple_of(2) {
+                    PickupKind::Health
+                } else {
+                    PickupKind::Ammo
+                };
+                self.pickups.push(Pickup { position, kind, lifetime: 18.0 });
+            }
+        }
+
+        let mut remaining_pickups = Vec::with_capacity(self.pickups.len());
+        for mut pickup in std::mem::take(&mut self.pickups) {
+            pickup.lifetime -= dt;
+            if pickup.lifetime <= 0.0 {
+                continue;
+            }
+            if pickup.position.distance_squared(self.player) <= PICKUP_RADIUS * PICKUP_RADIUS {
+                match pickup.kind {
+                    PickupKind::Health => self.health = self.health.saturating_add(20).min(PLAYER_MAX_HEALTH),
+                    PickupKind::Ammo => {
+                        let index = self.current_weapon;
+                        self.reserve[index] = self.reserve[index].saturating_add(12).min(PLAYER_MAX_RESERVE[index]);
+                    }
+                }
+            } else {
+                remaining_pickups.push(pickup);
+            }
+        }
+        self.pickups = remaining_pickups;
 
         if self.alive && self.dash_timer <= 0.0 && self.damage_cooldown <= 0.0 {
             let contact_damage = self
@@ -686,6 +831,89 @@ mod tests {
         assert_eq!(game.health, 88);
         assert!(game.damage_flash > 0.0);
         assert!(game.enemy_projectiles.is_empty());
+    }
+
+    #[test]
+    fn arena_obstacle_collision_uses_circle_to_rectangle_distance() {
+        let obstacle = Obstacle {
+            center: Vec2::new(10.0, 10.0),
+            half_extents: Vec2::new(2.0, 2.0),
+        };
+        assert!(overlaps_obstacle(Vec2::new(10.0, 10.0), 1.0, &obstacle));
+        assert!(!overlaps_obstacle(Vec2::new(20.0, 10.0), 1.0, &obstacle));
+    }
+
+    #[test]
+    fn health_pickup_restores_health_without_exceeding_maximum() {
+        let mut game = Game::new(80, 24);
+        game.health = 90;
+        game.pickups.push(Pickup {
+            position: game.player,
+            kind: PickupKind::Health,
+            lifetime: 5.0,
+        });
+        game.update(1.0 / 120.0, 80, 24, &InputState::default());
+        assert_eq!(game.health, PLAYER_MAX_HEALTH);
+        assert!(game.pickups.is_empty());
+    }
+
+    #[test]
+    fn ammo_pickup_refills_current_weapon_reserve_with_a_cap() {
+        let mut game = Game::new(80, 24);
+        game.reserve[0] = PLAYER_MAX_RESERVE[0] - 4;
+        game.pickups.push(Pickup {
+            position: game.player,
+            kind: PickupKind::Ammo,
+            lifetime: 5.0,
+        });
+        game.update(1.0 / 120.0, 80, 24, &InputState::default());
+        assert_eq!(game.reserve[0], PLAYER_MAX_RESERVE[0]);
+    }
+
+    #[test]
+    fn wave_spawn_budget_is_bounded_and_boss_spawns_every_fifth_wave() {
+        let mut game = Game::new(80, 24);
+        game.wave = 5;
+        game.wave_spawn_remaining = 0;
+        game.spawn_timer = 0.0;
+        game.update(1.0 / 120.0, 80, 24, &InputState::default());
+        assert_eq!(game.boss_spawned_wave, 5);
+        assert!(game.enemies.iter().any(|enemy| enemy.kind == EnemyKind::Boss));
+        assert!(game.wave_spawn_remaining <= 30);
+    }
+
+    #[test]
+    fn shooter_and_boss_have_distinct_ranged_attack_profiles() {
+        assert!(EnemyKind::Boss.health() > EnemyKind::Elite.health());
+        assert!(EnemyKind::Boss.contact_damage() > EnemyKind::Shooter.contact_damage());
+        let mut game = Game::new(80, 24);
+        game.enemies.push(Enemy {
+            position: game.player + Vec2::X * 12.0,
+            health: EnemyKind::Shooter.health(),
+            kind: EnemyKind::Shooter,
+            attack_windup: 0.0,
+            hit_flash: 0.0,
+            attack_cooldown: 0.0,
+        });
+        game.update(0.1, 80, 24, &InputState::default());
+        assert!(game.enemies[0].attack_windup > 0.0);
+    }
+
+    #[test]
+    fn boss_fires_a_telegraphed_fan_of_projectiles() {
+        let mut game = Game::new(80, 24);
+        game.enemies.push(Enemy {
+            position: game.player + Vec2::X * 12.0,
+            health: EnemyKind::Boss.health(),
+            kind: EnemyKind::Boss,
+            attack_windup: 0.0,
+            hit_flash: 0.0,
+            attack_cooldown: 0.0,
+        });
+        for _ in 0..10 {
+            game.update(0.1, 80, 24, &InputState::default());
+        }
+        assert_eq!(game.enemy_projectiles.len(), 5);
     }
 
     #[test]
