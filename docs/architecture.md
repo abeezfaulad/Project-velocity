@@ -5,7 +5,8 @@
 - \`input.rs\`: non-blocking terminal event translation and held-key state.
 - \`game.rs\`: deterministic fixed-step gameplay state, player motion, projectiles, enemy spawning/chase behavior and hit resolution.
 - \`renderer.rs\`: software virtual-pixel framebuffer, half-block encoding and changed-cell output cache.
-- \`main.rs\`: terminal lifecycle, fixed-step accumulator, event pump and render scheduling.
+- \`main.rs\`: terminal lifecycle, fixed-step accumulator, event pump, best-run persistence and render scheduling.
+- \`save.rs\`: versioned best-run record encoding, validation and state-file replacement.
 
 The simulation uses world coordinates where each terminal cell is two virtual pixels tall. Input stores terminal-cell coordinates; the game converts the pointer to the same virtual-pixel space before calculating aim.
 
@@ -31,12 +32,12 @@ The terminal guard restores raw mode, mouse capture, cursor visibility and alter
 
 ## Next engine work
 
-1. Add deterministic simulation tests for projectile/enemy collisions, spawn behavior and bounds.
-2. Introduce a dedicated world/viewport transform and configurable terminal aspect correction.
-3. Continue combat with hit feedback, death/restart flow and a full encounter integration test.
-4. Add terminal-emulator benchmarks before claiming a sustained frame rate.
-5. Add panic-path and resize integration tests where the platform permits them.
-
+1. Introduce a dedicated world/viewport transform and configurable terminal aspect correction.
+2. Add dedicated enemy steering/pathfinding and inter-wave pacing.
+3. Build a campaign mission mode and a dedicated survival session menu.
+4. Add versioned settings and key rebinding.
+5. Add terminal-emulator compatibility and physical frame-time measurements before claiming sustained frame rates.
+6. Add panic-path and resize integration tests where the platform permits them.
 
 ## Persistence
 
