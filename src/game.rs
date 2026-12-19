@@ -10,7 +10,6 @@ const DASH_COOLDOWN: f32 = 1.15;
 const BULLET_SPEED: f32 = 78.0;
 const ENEMY_SPEED: f32 = 8.0;
 const PLAYER_MAX_HEALTH: u8 = 100;
-const ENEMY_CONTACT_DAMAGE: u8 = 20;
 const PLAYER_DAMAGE_COOLDOWN: f32 = 0.75;
 const ENEMY_CONTACT_RADIUS: f32 = 1.6;
 
@@ -60,6 +59,14 @@ impl EnemyKind {
             Self::Grunt => 2,
             Self::Runner => 1,
             Self::Heavy => 6,
+        }
+    }
+
+    fn contact_damage(self) -> u8 {
+        match self {
+            Self::Grunt => 20,
+            Self::Runner => 12,
+            Self::Heavy => 30,
         }
     }
 }
@@ -286,12 +293,18 @@ impl Game {
         self.score += (before - self.enemies.len()) as u32 * 100;
 
         if self.alive && self.dash_timer <= 0.0 && self.damage_cooldown <= 0.0 {
-            let touching = self.enemies.iter().any(|enemy| {
-                enemy.position.distance_squared(self.player)
-                    <= ENEMY_CONTACT_RADIUS * ENEMY_CONTACT_RADIUS
-            });
-            if touching {
-                self.health = self.health.saturating_sub(ENEMY_CONTACT_DAMAGE);
+            let contact_damage = self
+                .enemies
+                .iter()
+                .filter(|enemy| {
+                    enemy.position.distance_squared(self.player)
+                        <= ENEMY_CONTACT_RADIUS * ENEMY_CONTACT_RADIUS
+                })
+                .map(|enemy| enemy.kind.contact_damage())
+                .max()
+                .unwrap_or(0);
+            if contact_damage > 0 {
+                self.health = self.health.saturating_sub(contact_damage);
                 self.damage_cooldown = PLAYER_DAMAGE_COOLDOWN;
                 if self.health == 0 {
                     self.alive = false;
@@ -499,6 +512,13 @@ mod tests {
         assert!(EnemyKind::Heavy.speed() < EnemyKind::Grunt.speed());
         assert!(EnemyKind::Heavy.health() > EnemyKind::Grunt.health());
         assert!(EnemyKind::Runner.health() < EnemyKind::Grunt.health());
+    }
+
+    #[test]
+    fn enemy_archetypes_have_distinct_contact_damage() {
+        assert_eq!(EnemyKind::Runner.contact_damage(), 12);
+        assert_eq!(EnemyKind::Grunt.contact_damage(), 20);
+        assert_eq!(EnemyKind::Heavy.contact_damage(), 30);
     }
 
     #[test]
