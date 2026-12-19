@@ -39,10 +39,36 @@ pub struct Projectile {
     pub damage: u8,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EnemyKind {
+    Grunt,
+    Runner,
+    Heavy,
+}
+
+impl EnemyKind {
+    fn speed(self) -> f32 {
+        match self {
+            Self::Grunt => ENEMY_SPEED,
+            Self::Runner => 15.0,
+            Self::Heavy => 4.5,
+        }
+    }
+
+    fn health(self) -> u8 {
+        match self {
+            Self::Grunt => 2,
+            Self::Runner => 1,
+            Self::Heavy => 6,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Enemy {
     pub position: Vec2,
     pub health: u8,
+    pub kind: EnemyKind,
 }
 
 pub struct Game {
@@ -65,6 +91,9 @@ pub struct Game {
     damage_cooldown: f32,
     fire_cooldown: f32,
     spawn_timer: f32,
+    wave_timer: f32,
+    spawn_count: u32,
+    pub wave: u32,
     pub elapsed: f32,
     pub score: u32,
 }
@@ -93,6 +122,9 @@ impl Game {
             damage_cooldown: 0.0,
             fire_cooldown: 0.0,
             spawn_timer: 1.0,
+            wave_timer: 24.0,
+            spawn_count: 0,
+            wave: 1,
             elapsed: 0.0,
             score: 0,
         }
@@ -109,6 +141,12 @@ impl Game {
         self.fire_cooldown = (self.fire_cooldown - dt).max(0.0);
         self.dash_cooldown = (self.dash_cooldown - dt).max(0.0);
         self.spawn_timer -= dt;
+        self.wave_timer -= dt;
+        if self.wave_timer <= 0.0 {
+            self.wave += 1;
+            self.wave_timer = 24.0;
+            self.spawn_timer = 0.0;
+        }
 
         if input.weapon_delta != 0 {
             let count = WEAPONS.len() as i32;
@@ -213,14 +251,20 @@ impl Game {
                 2 => Vec2::new(1.0 + (self.elapsed * 9.0).rem_euclid(w.max(1.0)), 1.0),
                 _ => Vec2::new(1.0 + (self.elapsed * 6.0).rem_euclid(w.max(1.0)), h),
             };
-            self.enemies.push(Enemy { position, health: 2 });
-            self.spawn_timer = (2.8 - self.elapsed * 0.015).clamp(0.65, 2.8);
+            let kind = match self.spawn_count % 7 {
+                0 | 1 | 2 | 3 => EnemyKind::Grunt,
+                4 | 5 => EnemyKind::Runner,
+                _ => EnemyKind::Heavy,
+            };
+            self.enemies.push(Enemy { position, health: kind.health(), kind });
+            self.spawn_count += 1;
+            self.spawn_timer = (2.8 - self.wave as f32 * 0.16).clamp(0.55, 2.8);
         }
 
         for enemy in &mut self.enemies {
             let to_player = self.player - enemy.position;
             if to_player.length_squared() > 0.01 {
-                enemy.position += to_player.normalize() * ENEMY_SPEED * dt;
+                enemy.position += to_player.normalize() * enemy.kind.speed() * dt;
             }
         }
 
@@ -309,7 +353,7 @@ mod tests {
         let mut game = Game::new(80, 24);
         let input = InputState::default();
         let target = game.player + Vec2::X * 3.0;
-        game.enemies.push(Enemy { position: target, health: 1 });
+        game.enemies.push(Enemy { position: target, health: 1, kind: EnemyKind::Grunt });
         game.projectiles.push(Projectile {
             position: target,
             velocity: Vec2::ZERO,
@@ -325,7 +369,7 @@ mod tests {
     fn enemy_contact_damage_obeys_invulnerability_window() {
         let mut game = Game::new(80, 24);
         let input = InputState::default();
-        game.enemies.push(Enemy { position: game.player, health: 10 });
+        game.enemies.push(Enemy { position: game.player, health: 10, kind: EnemyKind::Grunt });
         game.update(1.0 / 120.0, 80, 24, &input);
         assert_eq!(game.health, 80);
         for _ in 0..30 { game.update(1.0 / 120.0, 80, 24, &input); }
