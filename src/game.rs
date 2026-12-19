@@ -559,7 +559,7 @@ impl Game {
         }
         for position in defeated_positions {
             if self.particles.len() < 128 {
-                for shard in 0..5 {
+                for shard in 0_u8..5 {
                     if self.particles.len() >= 128 {
                         break;
                     }
