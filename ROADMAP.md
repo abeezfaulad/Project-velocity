@@ -55,8 +55,9 @@ Project Velocity is a real-time terminal-native shooter. The target experience i
 - [x] Add telegraphed ranged attacks for heavy and shooter archetypes, plus a five-projectile boss fan.
 - [x] Add elite units and a boss encounter once every fifth wave.
 - [x] Add finite per-wave spawn budgets with bounded escalation.
-- [ ] Separate enemy decision logic from collision resolution and add dedicated steering/pathfinding.
-- [ ] Add inter-wave pacing and a measured difficulty curve.
+- [x] Add obstacle-aware enemy steering with lookahead probes and deterministic detour-side selection.
+- [x] Add clear-based wave progression with a 2.5-second inter-wave pause and bounded spawn escalation.
+- [ ] Measure and tune the long-run difficulty curve.
 - [ ] Separate elite/boss behavior tuning from the current archetype data table.
 - [x] Add deterministic tests for enemy profiles, wave progression and the 48-enemy simulation cap.
 
@@ -116,6 +117,6 @@ Project Velocity is a real-time terminal-native shooter. The target experience i
 
 1. Finish Phase 0 terminal cleanup, strict source-format policy and real-terminal performance qualification.
 2. Add combat hit feedback without changing tested damage or weapon semantics.
-3. Expand Phase 2 with enemy attack patterns, wave pacing, elite variants and a boss encounter.
+3. Expand Phase 2 with enemy attack patterns, elite variants and boss encounter tuning.
 4. Build complete survival and campaign loops before networking.
 5. Profile and qualify before release claims.
