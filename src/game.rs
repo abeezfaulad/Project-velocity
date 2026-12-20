@@ -1282,12 +1282,26 @@ mod tests {
         let mut input = InputState::default();
         input.firing = true;
         game.update(1.0 / 120.0, 80, 24, &input);
-        assert_eq!(game.particles.len(), 1);
+        assert_eq!(game.particles.iter().filter(|particle| particle.kind == ParticleKind::Muzzle).count(), 1);
+        assert_eq!(game.particles.iter().filter(|particle| particle.kind == ParticleKind::ProjectileTrail).count(), 1);
         assert!(game.muzzle_flash_timer > 0.0);
         for _ in 0..12 {
             game.update(1.0 / 120.0, 80, 24, &InputState::default());
         }
         assert!(game.particles.is_empty());
+    }
+
+    #[test]
+    fn enemy_projectiles_emit_distinct_trails() {
+        let mut game = Game::new(80, 24);
+        game.enemy_projectiles.push(Projectile {
+            position: game.player + Vec2::X * 20.0,
+            velocity: Vec2::X * -10.0,
+            lifetime: 1.0,
+            damage: 1,
+        });
+        game.update(1.0 / 120.0, 80, 24, &InputState::default());
+        assert!(game.particles.iter().any(|particle| particle.kind == ParticleKind::EnemyTrail));
     }
 
     #[test]
@@ -1309,8 +1323,8 @@ mod tests {
             damage: 1,
         });
         game.update(1.0 / 120.0, 80, 24, &InputState::default());
-        assert_eq!(game.particles.len(), 5);
-        assert!(game.particles.iter().all(|particle| particle.kind == ParticleKind::Death));
+        assert_eq!(game.particles.iter().filter(|particle| particle.kind == ParticleKind::Death).count(), 5);
+        assert_eq!(game.particles.iter().filter(|particle| particle.kind == ParticleKind::Impact).count(), 3);
     }
 
     #[test]
