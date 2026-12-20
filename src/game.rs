@@ -1288,7 +1288,8 @@ mod tests {
         for _ in 0..12 {
             game.update(1.0 / 120.0, 80, 24, &InputState::default());
         }
-        assert!(game.particles.is_empty());
+        assert!(game.particles.iter().all(|particle| particle.kind != ParticleKind::Muzzle));
+        assert!(game.particles.iter().any(|particle| particle.kind == ParticleKind::ProjectileTrail));
     }
 
     #[test]
