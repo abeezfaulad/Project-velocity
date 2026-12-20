@@ -88,6 +88,9 @@ impl Renderer {
             let color = match particle.kind {
                 ParticleKind::Muzzle => Color::Rgb { r: 255, g: 245, b: 160 },
                 ParticleKind::Death => Color::Rgb { r: 255, g: 100, b: 120 },
+                ParticleKind::ProjectileTrail => Color::Rgb { r: 255, g: 190, b: 95 },
+                ParticleKind::EnemyTrail => Color::Rgb { r: 255, g: 75, b: 90 },
+                ParticleKind::Impact => Color::Rgb { r: 255, g: 245, b: 210 },
             };
             self.set(
                 particle.position.x.round() as i32,
