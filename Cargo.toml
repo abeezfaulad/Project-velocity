@@ -13,4 +13,3 @@ glam = "0.29"
 [profile.release]
 lto = "thin"
 codegen-units = 1
-panic = "abort"

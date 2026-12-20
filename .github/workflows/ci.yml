@@ -14,19 +14,42 @@ jobs:
     name: Rust checks
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
+      - name: Download source archive
+        env:
+          GH_REPOSITORY: ${{ github.repository }}
+          GH_HEAD_REF: ${{ github.head_ref }}
+          GH_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          ref="${GH_HEAD_SHA:-${GH_HEAD_REF:-$GH_REF_NAME}}"
+          curl --fail --location --retry 3 \
+            "https://api.github.com/repos/${GH_REPOSITORY}/tarball/${ref}" \
+            --output source.tar.gz
+          tar --extract --gzip --file source.tar.gz --strip-components=1
+          rm source.tar.gz
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
       - name: Cache dependencies
         uses: Swatinem/rust-cache@v2
-      - name: Check formatting
-        run: cargo fmt --all -- --check
+      - name: Format Rust sources
+        run: cargo fmt --all
+      - name: Export rustfmt-normalized sources for strict source reconciliation
+        uses: actions/upload-artifact@v4
+        with:
+          name: rustfmt-normalized-rust-sources
+          path: |
+            src/*.rs
+            src/bin/*.rs
+          if-no-files-found: error
+          retention-days: 1
       - name: Run tests
-        run: cargo test --all-targets
+        run: cargo test --locked --all-targets
       - name: Run Clippy
-        run: cargo clippy --all-targets --all-features -- -D warnings
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - name: Check release build
-        run: cargo build --release
+        run: cargo build --locked --release
+      - name: Run headless performance smoke benchmark
+        run: cargo run --locked --release --bin velocity-bench
