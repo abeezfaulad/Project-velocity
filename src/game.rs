@@ -904,12 +904,28 @@ mod tests {
     }
 
     #[test]
-    fn wave_director_advances_and_increases_spawn_pressure() {
+    fn wave_director_advances_after_clear_and_increases_spawn_pressure() {
         let mut game = Game::new(80, 24);
+        let input = InputState::default();
         assert_eq!(game.wave, 1);
-        game.update(24.1, 80, 24, &InputState::default());
+        game.wave_spawn_remaining = 0;
+        game.enemies.push(Enemy {
+            position: game.player + Vec2::X * 20.0,
+            health: 10,
+            kind: EnemyKind::Grunt,
+            attack_windup: 0.0,
+            hit_flash: 0.0,
+            attack_cooldown: 0.0,
+        });
+
+        game.update(24.1, 80, 24, &input);
+        assert_eq!(game.wave, 1);
+        assert_eq!(game.wave_spawn_remaining, 0);
+
+        game.enemies.clear();
+        game.update(2.5, 80, 24, &input);
         assert_eq!(game.wave, 2);
-        assert!(!game.enemies.is_empty());
+        assert_eq!(game.wave_spawn_remaining, 8);
     }
 
     #[test]
