@@ -161,15 +161,20 @@ fn steer_towards(position: Vec2, target: Vec2, speed: f32, dt: f32, obstacles: &
         -Vec2::Y,
     ];
     let step = speed * dt;
+    let lookahead = obstacles
+        .iter()
+        .map(|obstacle| obstacle.half_extents.max_element() * 2.0 + 2.0)
+        .fold(4.0_f32, f32::max);
     let mut best = Vec2::ZERO;
     let mut best_distance = f32::INFINITY;
 
     for direction in candidates {
         let destination = position + direction * step;
-        if blocked(destination, 1.0, obstacles) {
+        let probe = position + direction * lookahead;
+        if blocked(destination, 1.0, obstacles) || blocked(probe, 1.0, obstacles) {
             continue;
         }
-        let distance = destination.distance_squared(target);
+        let distance = probe.distance_squared(target);
         if distance < best_distance {
             best = direction * step;
             best_distance = distance;
