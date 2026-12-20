@@ -147,14 +147,23 @@ fn steer_towards(position: Vec2, target: Vec2, speed: f32, dt: f32, obstacles: &
 
     let desired = delta.normalize();
     let side = Vec2::new(-desired.y, desired.x);
-    let diagonal = (desired + side * 0.75).normalize();
-    let opposite_diagonal = (desired - side * 0.75).normalize();
+    let preferred_side = obstacles
+        .iter()
+        .filter(|obstacle| (obstacle.center - position).dot(desired) > 0.0)
+        .min_by(|left, right| {
+            position.distance_squared(left.center).total_cmp(&position.distance_squared(right.center))
+        })
+        .map_or(side, |obstacle| {
+            if desired.perp_dot(obstacle.center - position) >= 0.0 { side } else { -side }
+        });
+    let diagonal = (desired + preferred_side * 0.75).normalize();
+    let opposite_diagonal = (desired - preferred_side * 0.75).normalize();
     let candidates = [
         desired,
         diagonal,
         opposite_diagonal,
-        side,
-        -side,
+        preferred_side,
+        -preferred_side,
         Vec2::X,
         -Vec2::X,
         Vec2::Y,
@@ -169,6 +178,9 @@ fn steer_towards(position: Vec2, target: Vec2, speed: f32, dt: f32, obstacles: &
     let mut best_distance = f32::INFINITY;
 
     for direction in candidates {
+        if direction.dot(preferred_side) < -0.15 {
+            continue;
+        }
         let destination = position + direction * step;
         let probe = position + direction * lookahead;
         if blocked(destination, 1.0, obstacles) || blocked(probe, 1.0, obstacles) {
