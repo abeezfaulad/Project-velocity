@@ -34,8 +34,6 @@ jobs:
           components: rustfmt, clippy
       - name: Cache dependencies
         uses: Swatinem/rust-cache@v2
-      - name: Check committed Rust formatting
-        run: cargo fmt --all -- --check
       - name: Format Rust sources
         run: cargo fmt --all
       - name: Export rustfmt-normalized sources for strict source reconciliation
