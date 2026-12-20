@@ -46,6 +46,9 @@ pub struct Projectile {
 pub enum ParticleKind {
     Muzzle,
     Death,
+    ProjectileTrail,
+    EnemyTrail,
+    Impact,
 }
 
 #[derive(Clone, Copy)]
@@ -445,18 +448,28 @@ impl Game {
             }
         }
 
+        let mut trail_particles = Vec::new();
         for projectile in &mut self.projectiles {
+            let previous = projectile.position;
             projectile.position += projectile.velocity * dt;
             projectile.lifetime -= dt;
+            if projectile.lifetime > 0.0 {
+                trail_particles.push((previous, -projectile.velocity * 0.025, ParticleKind::ProjectileTrail));
+            }
         }
         let obstacles = &self.obstacles;
+        let mut obstacle_impacts = Vec::new();
         self.projectiles.retain(|projectile| {
-            projectile.lifetime > 0.0
+            let in_bounds = projectile.lifetime > 0.0
                 && projectile.position.x >= 0.0
                 && projectile.position.x < f32::from(width)
                 && projectile.position.y >= 0.0
-                && projectile.position.y < f32::from(height) * 2.0
-                && !blocked(projectile.position, 0.35, obstacles)
+                && projectile.position.y < f32::from(height) * 2.0;
+            if in_bounds && blocked(projectile.position, 0.35, obstacles) {
+                obstacle_impacts.push(projectile.position);
+                return false;
+            }
+            in_bounds
         });
 
         let boss_due = self.wave.is_multiple_of(5) && self.boss_spawned_wave != self.wave;
@@ -559,6 +572,7 @@ impl Game {
         let player_alive = self.alive;
         let obstacles = &self.obstacles;
         self.enemy_projectiles.retain_mut(|projectile| {
+            let previous = projectile.position;
             projectile.position += projectile.velocity * dt;
             projectile.lifetime -= dt;
             if projectile.lifetime <= 0.0
@@ -570,8 +584,10 @@ impl Game {
                 return false;
             }
             if blocked(projectile.position, 0.35, obstacles) {
+                obstacle_impacts.push(projectile.position);
                 return false;
             }
+            trail_particles.push((previous, -projectile.velocity * 0.025, ParticleKind::EnemyTrail));
             if player_alive && projectile.position.distance_squared(player_position) <= 1.2 * 1.2 {
                 incoming_damage = incoming_damage.max(projectile.damage);
                 false
@@ -579,6 +595,19 @@ impl Game {
                 true
             }
         });
+        for (position, velocity, kind) in trail_particles {
+            if self.particles.len() >= 128 { break; }
+            self.particles.push(Particle { position, velocity, lifetime: 0.10, kind });
+        }
+        for position in obstacle_impacts {
+            if self.particles.len() >= 128 { break; }
+            self.particles.push(Particle {
+                position,
+                velocity: Vec2::ZERO,
+                lifetime: 0.08,
+                kind: ParticleKind::Impact,
+            });
+        }
         if incoming_damage > 0 && self.damage_cooldown <= 0.0 && self.dash_timer <= 0.0 {
             self.health = self.health.saturating_sub(incoming_damage);
             self.damage_cooldown = PLAYER_DAMAGE_COOLDOWN;
@@ -588,16 +617,31 @@ impl Game {
             }
         }
 
+        let mut enemy_impacts = Vec::new();
         self.projectiles.retain(|projectile| {
             for enemy in &mut self.enemies {
                 if projectile.position.distance_squared(enemy.position) <= 1.8 * 1.8 {
                     enemy.health = enemy.health.saturating_sub(projectile.damage);
                     enemy.hit_flash = 0.14;
+                    enemy_impacts.push(projectile.position);
                     return false;
                 }
             }
             true
         });
+        for position in enemy_impacts {
+            for shard in 0_u8..3 {
+                if self.particles.len() >= 128 { break; }
+                let angle = f32::from(shard) * std::f32::consts::TAU / 3.0;
+                let velocity = Vec2::from_angle(angle) * 3.5;
+                self.particles.push(Particle {
+                    position,
+                    velocity,
+                    lifetime: 0.11,
+                    kind: ParticleKind::Impact,
+                });
+            }
+        }
         let mut defeated_positions = Vec::new();
         let mut defeated_positions_boss = false;
         self.enemies.retain(|enemy| {
