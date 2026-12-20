@@ -162,7 +162,7 @@ fn steer_towards(position: Vec2, target: Vec2, speed: f32, dt: f32, obstacles: &
     ];
     let step = speed * dt;
     let mut best = Vec2::ZERO;
-    let mut best_distance = delta.length_squared();
+    let mut best_distance = f32::INFINITY;
 
     for direction in candidates {
         let destination = position + direction * step;
@@ -170,7 +170,7 @@ fn steer_towards(position: Vec2, target: Vec2, speed: f32, dt: f32, obstacles: &
             continue;
         }
         let distance = destination.distance_squared(target);
-        if distance + 0.0001 < best_distance {
+        if distance < best_distance {
             best = direction * step;
             best_distance = distance;
         }
