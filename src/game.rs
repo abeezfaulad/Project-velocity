@@ -139,6 +139,45 @@ fn blocked(position: Vec2, radius: f32, obstacles: &[Obstacle]) -> bool {
     obstacles.iter().any(|obstacle| overlaps_obstacle(position, radius, obstacle))
 }
 
+fn steer_towards(position: Vec2, target: Vec2, speed: f32, dt: f32, obstacles: &[Obstacle]) -> Vec2 {
+    let delta = target - position;
+    if delta.length_squared() <= 0.01 {
+        return Vec2::ZERO;
+    }
+
+    let desired = delta.normalize();
+    let side = Vec2::new(-desired.y, desired.x);
+    let diagonal = (desired + side * 0.75).normalize();
+    let opposite_diagonal = (desired - side * 0.75).normalize();
+    let candidates = [
+        desired,
+        diagonal,
+        opposite_diagonal,
+        side,
+        -side,
+        Vec2::X,
+        -Vec2::X,
+        Vec2::Y,
+        -Vec2::Y,
+    ];
+    let step = speed * dt;
+    let mut best = Vec2::ZERO;
+    let mut best_distance = delta.length_squared();
+
+    for direction in candidates {
+        let destination = position + direction * step;
+        if blocked(destination, 1.0, obstacles) {
+            continue;
+        }
+        let distance = destination.distance_squared(target);
+        if distance + 0.0001 < best_distance {
+            best = direction * step;
+            best_distance = distance;
+        }
+    }
+    best
+}
+
 fn generate_obstacles(width: u16, height: u16, seed: u64) -> Vec<Obstacle> {
     if width <= 36 || height <= 14 {
         return Vec::new();
@@ -488,15 +527,13 @@ impl Game {
             }
 
             if distance_squared > 0.01 {
-                let movement = to_player.normalize() * enemy.kind.speed() * dt;
-                let next_x = enemy.position + Vec2::new(movement.x, 0.0);
-                let next_y = enemy.position + Vec2::new(0.0, movement.y);
-                if !blocked(next_x, 1.0, &self.obstacles) {
-                    enemy.position.x = next_x.x;
-                }
-                if !blocked(next_y, 1.0, &self.obstacles) {
-                    enemy.position.y = next_y.y;
-                }
+                enemy.position += steer_towards(
+                    enemy.position,
+                    self.player,
+                    enemy.kind.speed(),
+                    dt,
+                    &self.obstacles,
+                );
             }
         }
 
@@ -1064,6 +1101,34 @@ mod tests {
         assert_eq!(first.obstacles[0].center, repeat.obstacles[0].center);
         assert_ne!(first.obstacles[0].center, alternate.obstacles[0].center);
         assert_eq!(first.arena_seed, 12345);
+    }
+
+    #[test]
+    fn enemy_steering_routes_around_an_obstacle_instead_of_stalling() {
+        let mut game = Game::new(80, 24);
+        game.player = Vec2::new(42.0, 20.0);
+        game.obstacles = vec![Obstacle {
+            center: Vec2::new(31.0, 20.0),
+            half_extents: Vec2::new(2.5, 4.0),
+        }];
+        let start = Vec2::new(20.0, 20.0);
+        game.enemies.push(Enemy {
+            position: start,
+            health: 10,
+            kind: EnemyKind::Grunt,
+            attack_windup: 0.0,
+            hit_flash: 0.0,
+            attack_cooldown: 100.0,
+        });
+
+        for _ in 0..900 {
+            game.update(1.0 / 120.0, 80, 24, &InputState::default());
+        }
+
+        let enemy = game.enemies.first().expect("enemy should remain alive");
+        assert!(enemy.position.distance(game.player) < start.distance(game.player));
+        assert!(!blocked(enemy.position, 1.0, &game.obstacles));
+        assert!(enemy.position.x > 34.0, "enemy should pass the obstacle: {:?}", enemy.position);
     }
 
     #[test]
