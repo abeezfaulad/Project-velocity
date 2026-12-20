@@ -154,7 +154,7 @@ fn steer_towards(position: Vec2, target: Vec2, speed: f32, dt: f32, obstacles: &
             position.distance_squared(left.center).total_cmp(&position.distance_squared(right.center))
         })
         .map_or(side, |obstacle| {
-            if desired.perp_dot(obstacle.center - position) >= 0.0 { side } else { -side }
+            if (position - obstacle.center).dot(side) >= 0.0 { side } else { -side }
         });
     let diagonal = (desired + preferred_side * 0.75).normalize();
     let opposite_diagonal = (desired - preferred_side * 0.75).normalize();
